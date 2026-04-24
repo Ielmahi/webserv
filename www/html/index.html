@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>webserv</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 40em;
+               margin: 3em auto; padding: 0 1em; color: #222; }
+        h1   { font-size: 1.6em; }
+        code { background: #f4f4f4; padding: .1em .3em; border-radius: 3px; }
+        .team li { margin: .2em 0; }
+        hr   { border: 0; border-top: 1px solid #ccc; margin: 1.5em 0; }
+        .foot { color: #777; font-size: .9em; }
+    </style>
+</head>
+<body>
+    <h1>Hello from webserv</h1>
+    <p>A small HTTP/1.1 server written from scratch in C++98.</p>
+
+    <h2>Team</h2>
+    <ul class="team">
+        <li><code>ostouayr</code> &mdash; transport, event loop, config</li>
+        <li><code>ilelmahi</code> &mdash; HTTP parser + response serializer</li>
+        <li><code>oachbani</code> &mdash; routing, static/upload/delete, CGI</li>
+    </ul>
+
+    <hr>
+    <p class="foot">Served by webserv/0.1</p>
+</body>
+</html>
