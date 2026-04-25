@@ -1,56 +1,56 @@
 // =============================================================================
 //  includes/EventLoop.hpp
-//  OWNER: [ostouayr]
-//  PURPOSE: top-level orchestrator.  Owns the FdRegistry, the listening
-//           sockets, and the map of live Connections.  main() creates one
-//           EventLoop, calls run(), blocks until a signal flips the flag.
+//  OWNER: [ostouayr]  -- top-level orchestrator, glues everything together
+//
+//  Owns: the FdRegistry, all ListenSockets, all live Connections.
+//  Drives: the parse -> route -> serialize -> send pipeline (callbacks
+//  implemented inside this class as IFdHandler implementations).
 // =============================================================================
 
 #ifndef EVENT_LOOP_HPP
 #define EVENT_LOOP_HPP
 
 #include "Common.hpp"
+#include "Config.hpp"
 #include "FdRegistry.hpp"
 
 class ListenSocket;
 
 class EventLoop {
 public:
-	explicit EventLoop(const Config& cfg);
-	~EventLoop();
+    EventLoop(const Config& cfg);
+    ~EventLoop();
 
-	// Main entry.  Blocks until *keep_running becomes false.
-	void run(bool* keep_running);
+    // [ostouayr]: build ListenSockets for every server { } block,
+    //             register them with the FdRegistry. Throws on error.
+    void setup();
 
-	// ---- exposed for Connection / ListenSocket / CgiSession ----
-	FdRegistry& registry() { return _registry; }
-	const Config& config() const { return _cfg; }
+    // [ostouayr]: enter the FdRegistry::run() loop; never returns
+    //             unless stop() is called.
+    void run();
 
-	// ListenSocket::onPollIn calls this with the fresh client fd + addr.
-	void acceptConnection(int client_fd,
-	                      const struct sockaddr_in& addr,
-	                      const ServerConfig* srv);
+    // [ostouayr]: signal-safe stop request
+    void stop();
 
-	// Called by Connection when it wants to be removed (disconnect, error,
-	// response fully drained).  EventLoop unregisters from poll and deletes
-	// the Connection.
-	void closeConnection(int client_fd);
+    // [ostouayr]: takes ownership; called by ListenSocket::onPollIn after accept()
+    void addConnection(Connection* c);
 
-	// How long a client may be idle before we drop it.  Checked once per loop
-	// iteration by sweepIdleConnections().
-	static const int CLIENT_TIMEOUT_SECONDS = 60;
+    // [ostouayr]: called when a client disconnects or errors out
+    //             unregisters fd, closes it, deletes the Connection
+    void removeConnection(int fd);
+
+    FdRegistry&           registry();
+    const Config&         config() const;
 
 private:
-	const Config&                  _cfg;
-	FdRegistry                     _registry;
-	std::vector<ListenSocket*>     _listeners;
-	std::map<int, Connection*>     _connections;
+    const Config&                       _config;
+    FdRegistry                          _registry;
+    std::vector<ListenSocket*>          _listeners;
+    std::map<int, Connection*>          _connections;
+    int                                 _client_timeout;   // seconds
 
-	void buildListeners();
-	void sweepIdleConnections();
-
-	EventLoop(const EventLoop&);
-	EventLoop& operator=(const EventLoop&);
+    EventLoop(const EventLoop&);
+    EventLoop& operator=(const EventLoop&);
 };
 
 #endif // EVENT_LOOP_HPP

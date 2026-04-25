@@ -1,65 +1,48 @@
 // =============================================================================
 //  src/config/Config.cpp
 //  OWNER: [ostouayr]
-//  PURPOSE: struct constructors + matchLocation() longest-prefix lookup +
-//           allowsMethod() helper.  No parsing here — see ConfigParser.cpp.
+//
+//  Implementations of LocationConfig / ServerConfig / Config defaults
+//  and the longest-prefix matchLocation helper.
 // =============================================================================
 
 #include "Config.hpp"
 
-// ---- LocationConfig --------------------------------------------------------
-
+// -----------------------------------------------------------------------------
+// LocationConfig
+// -----------------------------------------------------------------------------
 LocationConfig::LocationConfig()
-	: path()
-	, root()
-	, methods()
-	, index()
-	, autoindex(false)
-	, redirect()
-	, upload_path()
-	, cgi()
-{}
-
-bool LocationConfig::allowsMethod(const std::string& method) const {
-	for (std::size_t i = 0; i < methods.size(); ++i) {
-		if (methods[i] == method) return true;
-	}
-	return false;
+    : path(), root(), methods(), index(), autoindex(false),
+      redirect(), upload_path(), cgi() {
+    // TODO [ostouayr]: nothing else; defaults set in initializer list.
 }
 
-// ---- ServerConfig ----------------------------------------------------------
+bool LocationConfig::allowsMethod(const std::string& m) const {
+    // TODO [ostouayr]: linear scan of `methods` for `m`. Case-sensitive (HTTP methods are uppercase).
+    (void)m;
+    return false;
+}
 
+// -----------------------------------------------------------------------------
+// ServerConfig
+// -----------------------------------------------------------------------------
 ServerConfig::ServerConfig()
-	: host("0.0.0.0")
-	, port(80)
-	, server_names()
-	, client_max_body_size(0)
-	, error_pages()
-	, locations()
-{}
-
-// Longest-prefix match over location paths.  A location "/" always matches;
-// more specific ones (/images, /api/v1) win.
-const LocationConfig* ServerConfig::matchLocation(const std::string& uri_path) const {
-	const LocationConfig* best = 0;
-	std::size_t best_len = 0;
-
-	for (std::size_t i = 0; i < locations.size(); ++i) {
-		const LocationConfig& loc = locations[i];
-		const std::string& p = loc.path;
-		if (p.empty()) continue;
-
-		// `uri_path` must start with `p`, and the character right after `p`
-		// must be either end-of-string or '/'.  This stops "/imagesfoo" from
-		// matching location "/images".
-		if (uri_path.compare(0, p.size(), p) == 0) {
-			if (p.size() == uri_path.size() || p == "/" || uri_path[p.size()] == '/') {
-				if (p.size() >= best_len) {
-					best     = &loc;
-					best_len = p.size();
-				}
-			}
-		}
-	}
-	return best;
+    : host(), port(0), server_names(), client_max_body_size(0),
+      error_pages(), locations() {
+    // TODO [ostouayr]: pick sensible default for client_max_body_size (e.g. 1 MB).
 }
+
+const LocationConfig* ServerConfig::matchLocation(const std::string& uri) const {
+    // TODO [ostouayr]: longest-prefix-match semantics:
+    //   - iterate locations
+    //   - keep the candidate whose `path` is the longest prefix of `uri`
+    //     among matches
+    //   - "" means no match -> return NULL (Router will 404)
+    (void)uri;
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
+// Config
+// -----------------------------------------------------------------------------
+Config::Config() : servers() {}

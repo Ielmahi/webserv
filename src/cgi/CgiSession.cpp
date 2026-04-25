@@ -1,201 +1,142 @@
 // =============================================================================
 //  src/cgi/CgiSession.cpp
 //  OWNER: [oachbani]
-//  PURPOSE: one running CGI child.  STUB.  This is the hardest file in the
-//           project — read the entire CgiSession.hpp header before starting.
+//
+//  fork+execve a CGI script, pipe its stdin/stdout, integrate with poll().
+//  This is the highest-risk module in the project. Read the subject IV.3
+//  CGI bullet points carefully before starting.
 // =============================================================================
 
 #include "CgiSession.hpp"
 #include "EventLoop.hpp"
-#include "Connection.hpp"
-#include "ErrorPages.hpp"
-
-#include <unistd.h>
-#include <signal.h>
-#include <sys/wait.h>
-#include <cerrno>
-#include <cstdlib>
-
-// Timeout after which we kill the CGI process (subject: "A request to your
-// server should never hang indefinitely").
-static const int CGI_TIMEOUT_SECONDS = 10;
 
 CgiSession::CgiSession(const Request& req,
+                       const std::string& script_fs_path,
+                       const std::string& interpreter,
                        const LocationConfig& loc,
-                       const std::string& fs_path,
-                       const ServerConfig& srv)
-	: _interpreter()
-	, _script_path(fs_path)
-	, _stdin_body(req.body)
-	, _env()
-	, _pid(-1)
-	, _stdin_pipe_w(-1)
-	, _stdout_pipe_r(-1)
-	, _stdin_off(0)
-	, _raw_output()
-	, _stdout_eof(false)
-	, _exited(false)
-	, _exit_status(0)
-	, _start_time(0)
-	, _response()
-	, _response_built(false)
-	, _registry(0)
-	, _loop(0)
-	, _owner(0)
-{
-	// TODO [oachbani]: pick the interpreter by looking at `fs_path`'s
-	// extension and loc.cgi[ext].  Store the full path in _interpreter.
-	(void)loc;
-
-	buildEnvFromRequest(req, srv);
+                       Connection& conn,
+                       EventLoop& loop)
+    : _req(req), _script_path(script_fs_path), _interpreter(interpreter),
+      _loc(loc), _conn(conn), _loop(loop),
+      _pid(-1), _body_written(0), _cgi_output(),
+      _started_at(0), _finished(false), _child_reaped(false), _response() {
+    // TODO [oachbani]:
+    //   _pipe_in[0]  = _pipe_in[1]  = -1;
+    //   _pipe_out[0] = _pipe_out[1] = -1;
 }
 
 CgiSession::~CgiSession() {
-	// Defensive cleanup.  Under normal operation, start()'s pipes are closed
-	// and the child is reaped long before this runs.
-	if (_stdin_pipe_w  >= 0) ::close(_stdin_pipe_w);
-	if (_stdout_pipe_r >= 0) ::close(_stdout_pipe_r);
-	if (_pid > 0 && !_exited) {
-		::kill(_pid, SIGKILL);
-		int st;
-		::waitpid(_pid, &st, 0);
-	}
+    // TODO [oachbani]:
+    //   close any of the four pipe fds that are still open.
+    //   if (_pid > 0 && !_child_reaped) {
+    //       kill(_pid, SIGKILL);
+    //       waitpid(_pid, NULL, 0);     // brief blocking is fine on shutdown
+    //   }
 }
 
-// ---- env (CGI/1.1) --------------------------------------------------------
-void CgiSession::buildEnvFromRequest(const Request& req, const ServerConfig& srv) {
-	(void)req;
-	(void)srv;
-	// TODO [oachbani]: populate the canonical CGI environment variables.
-	//   REQUEST_METHOD    = req.method_str
-	//   REQUEST_URI       = req.uri
-	//   QUERY_STRING      = req.query
-	//   PATH_INFO         = ...                     (see CGI 1.1 spec)
-	//   SCRIPT_NAME       = mapped URI path
-	//   SCRIPT_FILENAME   = _script_path            (php wants this)
-	//   CONTENT_LENGTH    = (req.body.size())
-	//   CONTENT_TYPE      = req.getHeader("content-type")
-	//   SERVER_PROTOCOL   = "HTTP/1.1"
-	//   SERVER_NAME       = srv.host
-	//   SERVER_PORT       = srv.port (as string)
-	//   GATEWAY_INTERFACE = "CGI/1.1"
-	//   REDIRECT_STATUS   = "200"                   (php-cgi requires this)
-	//   For each request header H: V  ->  HTTP_H (uppercase, '-' -> '_')
+bool CgiSession::start() {
+    // TODO [oachbani]:
+    //   1. pipe(_pipe_in);   pipe(_pipe_out);   on -1 return false.
+    //   2. set parent-side fds non-blocking with fcntl(F_SETFL, O_NONBLOCK):
+    //        parent will write to _pipe_in[1]   (child reads from [0])
+    //        parent will read  from _pipe_out[0](child writes to [1])
+    //   3. _started_at = time(NULL);
+    //   4. _pid = fork();
+    //      child (pid == 0):
+    //         dup2(_pipe_in[0],  STDIN_FILENO);
+    //         dup2(_pipe_out[1], STDOUT_FILENO);
+    //         close all four pipe fds in child.
+    //         chdir to dirname(_script_path);     // subject IV.3
+    //         build argv = { interpreter, basename(script), NULL }
+    //                  or  { script,                    NULL } if interpreter == ""
+    //         build envp from buildEnv() -> char*[]
+    //         execve(...). If returns: _exit(1) -- never run parent code in child.
+    //      parent:
+    //         close child-side fds (_pipe_in[0], _pipe_out[1]).
+    //         register both parent fds with the FdRegistry:
+    //             _loop.registry().registerFd(_pipe_in[1],  POLLOUT, this);
+    //             _loop.registry().registerFd(_pipe_out[0], POLLIN,  this);
+    //         if request body is empty: close _pipe_in[1] now (signals EOF).
+    //   5. return true.
+    return false;
 }
 
-// ---- start() --------------------------------------------------------------
-void CgiSession::start(FdRegistry& registry, EventLoop* loop, Connection* owner) {
-	_registry = &registry;
-	_loop     = loop;
-	_owner    = owner;
-	_start_time = std::time(0);
-
-	// TODO [oachbani]:
-	//   1. int in_pipe[2], out_pipe[2];
-	//      pipe(in_pipe); pipe(out_pipe);
-	//   2. pid = fork();
-	//      if pid == 0 (child):
-	//          - dup2(in_pipe[0],  STDIN_FILENO);
-	//          - dup2(out_pipe[1], STDOUT_FILENO);
-	//          - close all 4 pipe fds (after dup2, the originals are no
-	//            longer needed in the child).
-	//          - chdir() to the script's directory (subject: "run in the
-	//            correct directory for relative path file access").
-	//          - build argv { interpreter, script_path, NULL }
-	//          - build envp from _env
-	//          - execve(interpreter, argv, envp);
-	//          - exit(127) if exec fails (do NOT throw in the child).
-	//      else parent:
-	//          - close in_pipe[0] and out_pipe[1] (child-only ends).
-	//          - fcntl(F_SETFL, O_NONBLOCK) on both retained fds.
-	//          - _stdin_pipe_w  = in_pipe[1];
-	//            _stdout_pipe_r = out_pipe[0];
-	//          - registry.registerFd(_stdin_pipe_w,  POLLOUT, this);
-	//            registry.registerFd(_stdout_pipe_r, POLLIN,  this);
-	//          - If _stdin_body.empty(): close(_stdin_pipe_w) and
-	//            unregister immediately so the child sees EOF.
-	(void)registry;
-	(void)loop;
-	(void)owner;
+void CgiSession::onPollIn(int fd) {
+    // TODO [oachbani]: read up to 64KiB from `fd` (which == _pipe_out[0]),
+    //                  append to _cgi_output. On 0 bytes: EOF -> close
+    //                  _pipe_out[0], unregisterFd, reapChild().
+    (void)fd;
 }
 
-// ---- IFdHandler methods ---------------------------------------------------
-void CgiSession::onPollIn() {
-	// TODO [oachbani]:
-	//   char buf[4096];
-	//   ssize_t n = read(_stdout_pipe_r, buf, sizeof(buf));
-	//   n <= 0 -> close pipe, unregister, _stdout_eof = true.
-	//   n  > 0 -> _raw_output.append(buf, n).
-	//   If _stdout_eof AND _exited -> parseOutputAndFillResponse();
-	//     hand Response back to _owner and flip its state.
+void CgiSession::onPollOut(int fd) {
+    // TODO [oachbani]: write next chunk of _req.body starting at _body_written
+    //                  to `fd` (== _pipe_in[1]). Update _body_written.
+    //                  When all body sent: close _pipe_in[1], unregisterFd
+    //                  (so child sees EOF on stdin -- subject IV.3 says CGI
+    //                  expects EOF for chunked-unchunked bodies).
+    (void)fd;
 }
 
-void CgiSession::onPollOut() {
-	// TODO [oachbani]:
-	//   Feed the next slice of _stdin_body:
-	//     ssize_t n = write(_stdin_pipe_w,
-	//                       &_stdin_body[_stdin_off],
-	//                       _stdin_body.size() - _stdin_off);
-	//   n <= 0 -> close, unregister (child died).
-	//   _stdin_off += n.
-	//   When _stdin_off == _stdin_body.size() -> close + unregister
-	//     (EOF on child's stdin is what tells it "request body is over").
+void CgiSession::onPollErr(int fd) {
+    // TODO [oachbani]: kill(); _finished = true; _response = 502 Bad Gateway.
+    (void)fd;
 }
 
-void CgiSession::onPollErr() {
-	// Pipe peer gone.  Treat same as EOF.
-	if (_stdin_pipe_w  >= 0) {
-		_registry->unregisterFd(_stdin_pipe_w);
-		::close(_stdin_pipe_w);
-		_stdin_pipe_w = -1;
-	}
-	if (_stdout_pipe_r >= 0) {
-		_registry->unregisterFd(_stdout_pipe_r);
-		::close(_stdout_pipe_r);
-		_stdout_pipe_r = -1;
-		_stdout_eof    = true;
-	}
+bool CgiSession::isTimedOut() const {
+    // TODO [oachbani]:
+    //   const int CGI_TIMEOUT = 10;   // seconds; tune later
+    //   return (time(NULL) - _started_at) > CGI_TIMEOUT;
+    return false;
 }
 
-// ---- lifecycle helpers ----------------------------------------------------
-bool CgiSession::isTimedOut(std::time_t now) const {
-	return (now - _start_time) > CGI_TIMEOUT_SECONDS;
+void CgiSession::kill() {
+    // TODO [oachbani]:
+    //   if (_pid > 0) ::kill(_pid, SIGTERM);
+    //   record a "needs SIGKILL" timestamp; if still alive after 1s, SIGKILL.
+    //   close all open pipe fds, unregisterFd().
+    //   _finished = true.
 }
 
-void CgiSession::sendSignal(int sig) {
-	if (_pid > 0 && !_exited) ::kill(_pid, sig);
+void CgiSession::reapChild() {
+    // TODO [oachbani]:
+    //   int status;
+    //   pid_t r = waitpid(_pid, &status, WNOHANG);
+    //   if (r == 0) return;        // child still running, retry next tick
+    //   _child_reaped = true;
+    //   parseCgiOutput();
+    //   _finished = true;
 }
 
-bool CgiSession::reapIfExited() {
-	if (_pid <= 0 || _exited) return _exited;
-	int status = 0;
-	pid_t r = ::waitpid(_pid, &status, WNOHANG);
-	if (r == _pid) {
-		_exited      = true;
-		_exit_status = status;
-		return true;
-	}
-	return false;
+bool             CgiSession::finished() const { return _finished; }
+const Response&  CgiSession::response() const { return _response; }
+
+std::vector<std::string> CgiSession::buildEnv() const {
+    // TODO [oachbani]: standard CGI/1.1 env vars (RFC 3875). At minimum:
+    //   GATEWAY_INTERFACE=CGI/1.1
+    //   SERVER_PROTOCOL=HTTP/1.1
+    //   SERVER_SOFTWARE=webserv/1.0
+    //   SERVER_NAME, SERVER_PORT
+    //   REQUEST_METHOD = req.method_str
+    //   QUERY_STRING   = req.query
+    //   PATH_INFO, SCRIPT_NAME, SCRIPT_FILENAME
+    //   CONTENT_TYPE   = req.getHeader("content-type")
+    //   CONTENT_LENGTH = req.body.size()  (as string)
+    //   REMOTE_ADDR    (from conn.client_addr)
+    //   For every other request header X-Foo: HTTP_X_FOO=<value> (uppercased,
+    //   '-' -> '_').
+    return std::vector<std::string>();
 }
 
-void CgiSession::parseOutputAndFillResponse() {
-	// TODO [oachbani]:
-	//   CGI output begins with header lines (name: value\r\n) terminated by
-	//   \r\n\r\n (or \n\n).  Parse them:
-	//     - "Status: 200 OK" (non-standard but common) -> status_code
-	//     - "Content-Type: ..." -> forward verbatim
-	//     - anything else       -> forward verbatim
-	//   If no Status header, default to 200.
-	//   The rest of the bytes become Response::body.
-	//   If no Content-Length header and the CGI produced data, we use the
-	//   size we have (subject notes "EOF marks end of CGI output").
-	_response.setStatus(501);
-	_response.setHeader("Content-Type", "text/plain");
-	_response.setBodyFromString("CGI output parsing not yet implemented\n");
-	_response_built = true;
-}
-
-const Response& CgiSession::buildResponse() {
-	if (!_response_built) parseOutputAndFillResponse();
-	return _response;
+void CgiSession::parseCgiOutput() {
+    // TODO [oachbani]:
+    //   1. Find "\r\n\r\n" (or "\n\n") in _cgi_output -- separates CGI
+    //      headers from body.
+    //   2. Parse headers like an HTTP response:
+    //        Status: 302 Found    -> sets _response.status_code
+    //        Content-Type: ...    -> goes to _response.headers
+    //        Location: ...        -> implies 302 if no Status given
+    //   3. Default status is 200 if no Status header.
+    //   4. _response.body = bytes after the blank line.
+    //   5. If CGI output had no Content-Length, the EOF we already saw on
+    //      stdout marks end of body (subject IV.3).
 }

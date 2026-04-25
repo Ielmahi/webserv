@@ -1,14 +1,12 @@
 // =============================================================================
 //  includes/Config.hpp
-//  OWNER: [ostouayr]   (consumed read-only by [ilelmahi] and [oachbani])
-//  PURPOSE: in-memory representation of the .conf file.  After
-//           ConfigParser::parseFromFile() returns, nobody mutates these
-//           structs: they are read-only for the rest of the program's life.
+//  OWNER: [ostouayr]  -- defines, parses, and exposes server configuration
 //
-//  DEPENDENCY CONTRACT:
-//      - [ostouayr]  builds Config and exposes it to EventLoop
-//      - [oachbani]  reads ServerConfig/LocationConfig to route requests
-//      - [ilelmahi]  reads client_max_body_size, error_pages, nothing else
+//  Read by every module. NEVER mutated after ConfigParser::parseFromFile().
+//  - LocationConfig: per-route rules (root, methods, autoindex, cgi, ...)
+//  - ServerConfig:   per-listen-block (host:port, error_pages, locations)
+//  - Config:         a list of ServerConfigs (one per server { } block)
+//  - ConfigParser:   reads the .conf file, returns a fully populated Config
 // =============================================================================
 
 #ifndef CONFIG_HPP
@@ -16,61 +14,58 @@
 
 #include "Common.hpp"
 
-// -------------------------------------------------------------------
-// One "location" block (per-route rules).
-// -------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+// LocationConfig  --  one "location <path> { ... }" block
+// -----------------------------------------------------------------------------
 struct LocationConfig {
-	std::string                         path;              // e.g. "/images"
-	std::string                         root;              // filesystem root mapped to `path`
-	std::vector<std::string>            methods;           // allowed: GET/POST/DELETE
-	std::string                         index;             // default file when path is a dir
-	bool                                autoindex;         // directory listing on/off
-	std::string                         redirect;          // empty, or "301 https://..." / "302 /foo"
-	std::string                         upload_path;       // empty = uploads disabled
-	std::map<std::string, std::string>  cgi;               // ".php" -> "/usr/bin/php-cgi"
+    std::string                          path;            // e.g. "/uploads"
+    std::string                          root;            // e.g. "/var/www"
+    std::vector<std::string>             methods;         // ["GET","POST",...]
+    std::string                          index;           // default file
+    bool                                 autoindex;       // dir listing on/off
+    std::string                          redirect;        // "" or target URL
+    std::string                          upload_path;     // where uploads land
+    std::map<std::string, std::string>   cgi;             // ".php" -> "/usr/bin/php-cgi"
 
-	LocationConfig();
+    LocationConfig();
 
-	// [oachbani] method check: does this location accept the given HTTP verb?
-	bool allowsMethod(const std::string& method) const;
+    // [ostouayr]: return true if `m` is in `methods`
+    bool allowsMethod(const std::string& m) const;
 };
 
-// -------------------------------------------------------------------
-// One "server" block.  A single webserv process can host several of these.
-// -------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+// ServerConfig  --  one "server { ... }" block
+// -----------------------------------------------------------------------------
 struct ServerConfig {
-	std::string                         host;              // "127.0.0.1" or "0.0.0.0"
-	int                                 port;              // 8080, 80, ...
-	std::vector<std::string>            server_names;      // for Host-header matching (optional)
-	std::size_t                         client_max_body_size; // 0 == unlimited
-	std::map<int, std::string>          error_pages;       // 404 -> "/errors/404.html"
-	std::vector<LocationConfig>         locations;         // routes, scanned longest-prefix first
+    std::string                          host;             // "127.0.0.1"
+    int                                  port;             // 8080
+    std::vector<std::string>             server_names;     // host header match
+    std::size_t                          client_max_body_size;
+    std::map<int, std::string>           error_pages;      // 404 -> "/404.html"
+    std::vector<LocationConfig>          locations;
 
-	ServerConfig();
+    ServerConfig();
 
-	// [oachbani] longest-prefix-match: returns NULL if no location matches.
-	//   "/images/cat.png" -> the location with path="/images" if present,
-	//                        else "/" if configured, else NULL.
-	const LocationConfig* matchLocation(const std::string& uri_path) const;
+    // [ostouayr]: longest-prefix match against location.path; NULL if none
+    const LocationConfig* matchLocation(const std::string& uri) const;
 };
 
-// -------------------------------------------------------------------
-// Top-level config: a list of servers.
-// -------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+// Config  --  the whole parsed file
+// -----------------------------------------------------------------------------
 struct Config {
-	std::vector<ServerConfig> servers;
+    std::vector<ServerConfig> servers;
+
+    Config();
 };
 
-// -------------------------------------------------------------------
-// Parser entry-point.  Owned by [ostouayr].
-// -------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+// ConfigParser  --  parses a config file into a Config
+// -----------------------------------------------------------------------------
 class ConfigParser {
 public:
-	// Reads `path`, produces a populated Config.
-	// Throws std::runtime_error on any syntax or semantic error.
-	// (main.cpp is the only place allowed to catch this; everywhere else we
-	//  assume a valid config.)
-	static Config parseFromFile(const std::string& path);
+    // [ostouayr]: throws std::runtime_error on any parse/validation failure
+    static Config parseFromFile(const std::string& path);
 };
 
 #endif // CONFIG_HPP

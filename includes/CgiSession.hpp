@@ -1,102 +1,88 @@
 // =============================================================================
 //  includes/CgiSession.hpp
-//  OWNER: [oachbani]
-//  PURPOSE: one running CGI child process.  Created by Router when the URI
-//           matches a CGI extension.  Owns two pipes (child stdin, child
-//           stdout) and the PID.  Implements IFdHandler so its pipe fds can
-//           live in the same poll() loop as everything else (critical: the
-//           subject forbids any fd outside the single poll loop).
+//  OWNER: [oachbani]  -- fork+execve a CGI script, plumb stdin/stdout via pipes
 //
-//  LIFECYCLE:
-//    1. ctor stores args (interpreter, script path, env, body bytes).
-//    2. start(FdRegistry&, EventLoop*, Connection*):
-//         - pipe() x2, fork(), execve() in child
-//         - parent closes unused ends, sets both fds non-blocking
-//         - registerFd on stdin-pipe (POLLOUT) and stdout-pipe (POLLIN)
-//    3. onPollOut: write a chunk of request body to child stdin.  When done,
-//       close() stdin pipe, unregister from FdRegistry.
-//    4. onPollIn: read child stdout into _output until EOF.
-//    5. When child exits (waitpid WNOHANG returns pid>0) and stdout EOF is
-//       reached: parse CGI headers/body, build Response, flip the owning
-//       Connection state from CS_CGI_RUNNING to CS_WRITING_RESPONSE.
-//    6. Timeout check: EventLoop calls isTimedOut(); if true, kill() with
-//       SIGTERM (escalate to SIGKILL after a grace period), then 504.
+//  Implements IFdHandler so its pipe fds participate in [ostouayr]'s poll loop.
+//  Subject IV.3: chunked requests must be un-chunked before being fed to CGI.
+//                If CGI returns no Content-Length, EOF marks end of body.
+//                CGI must run in the script's directory (chdir before execve).
 // =============================================================================
 
 #ifndef CGI_SESSION_HPP
 #define CGI_SESSION_HPP
 
 #include "Common.hpp"
+#include "Config.hpp"
 #include "Request.hpp"
 #include "Response.hpp"
-#include "Config.hpp"
 #include "FdRegistry.hpp"
-
-#include <ctime>
 #include <sys/types.h>
+#include <ctime>
 
 class EventLoop;
-class Connection;
 
 class CgiSession : public IFdHandler {
 public:
-	CgiSession(const Request& req,
-	           const LocationConfig& loc,
-	           const std::string& fs_path,
-	           const ServerConfig& srv);
-	virtual ~CgiSession();
+    CgiSession(const Request& req,
+               const std::string& script_fs_path,
+               const std::string& interpreter,
+               const LocationConfig& loc,
+               Connection& conn,
+               EventLoop& loop);
 
-	// pipe + fork + execve.  Registers both pipe ends with registry.
-	// [oachbani] TODO: implement the full lifecycle described at top.
-	void start(FdRegistry& registry, EventLoop* loop, Connection* owner);
+    ~CgiSession();
 
-	// Timeout / reaping helpers, called once per loop iteration by EventLoop.
-	bool isTimedOut(std::time_t now) const;
-	void sendSignal(int sig);
-	bool reapIfExited();  // calls waitpid(WNOHANG); returns true if child gone
+    // [oachbani]: pipe(), fork(), dup2(), execve(). Registers pipe fds
+    //             with EventLoop's FdRegistry. Returns false on syscall failure
+    //             (caller must respond with 500).
+    bool start();
 
-	// Once finished, Router/Connection copies this out.
-	const Response& buildResponse();
+    // [oachbani]: child stdout has data -> read into _cgi_output
+    virtual void onPollIn(int fd);
+    // [oachbani]: child stdin is writable -> push next chunk of req body
+    virtual void onPollOut(int fd);
+    // [oachbani]: pipe error -> kill child, mark finished
+    virtual void onPollErr(int fd);
 
-	// ---- IFdHandler ----
-	virtual void onPollIn();   // stdout pipe readable
-	virtual void onPollOut();  // stdin pipe writable
-	virtual void onPollErr();
+    // [oachbani]: true if started_at is older than CGI timeout (e.g. 10s)
+    bool isTimedOut() const;
+
+    // [oachbani]: SIGTERM (then SIGKILL) the child, close pipes
+    void kill();
+
+    // [oachbani]: waitpid(WNOHANG); on exit, parse _cgi_output -> _response
+    void reapChild();
+
+    bool             finished() const;
+    const Response&  response() const;
 
 private:
-	// inputs
-	std::string                        _interpreter;  // e.g. /usr/bin/php-cgi
-	std::string                        _script_path;  // filesystem path to the script
-	std::vector<char>                  _stdin_body;   // un-chunked request body
-	std::map<std::string, std::string> _env;          // built from req + srv in start()
+    const Request&        _req;
+    std::string           _script_path;
+    std::string           _interpreter;
+    const LocationConfig& _loc;
+    Connection&           _conn;
+    EventLoop&            _loop;
 
-	// child + pipes
-	pid_t       _pid;
-	int         _stdin_pipe_w;   // parent writes request body here
-	int         _stdout_pipe_r;  // parent reads CGI output here
-	std::size_t _stdin_off;      // bytes already written
+    pid_t                 _pid;
+    int                   _pipe_in[2];      // server -> child stdin
+    int                   _pipe_out[2];     // child stdout -> server
+    std::size_t           _body_written;    // bytes of req.body sent to child
+    std::vector<char>     _cgi_output;
+    std::time_t           _started_at;
+    bool                  _finished;
+    bool                  _child_reaped;
+    Response              _response;
 
-	// accumulators
-	std::vector<char>  _raw_output;  // entire child stdout
-	bool               _stdout_eof;
-	bool               _exited;
-	int                _exit_status;
-	std::time_t        _start_time;
+    // [oachbani]: build the envp array (REQUEST_METHOD, QUERY_STRING, ...)
+    std::vector<std::string> buildEnv() const;
 
-	// result
-	Response           _response;
-	bool               _response_built;
+    // [oachbani]: split _cgi_output at \r\n\r\n into headers + body,
+    //             populate _response.
+    void parseCgiOutput();
 
-	// back-refs for cleanup / state handoff
-	FdRegistry*  _registry;
-	EventLoop*   _loop;
-	Connection*  _owner;
-
-	void buildEnvFromRequest(const Request& req, const ServerConfig& srv);
-	void parseOutputAndFillResponse();
-
-	CgiSession(const CgiSession&);
-	CgiSession& operator=(const CgiSession&);
+    CgiSession(const CgiSession&);
+    CgiSession& operator=(const CgiSession&);
 };
 
 #endif // CGI_SESSION_HPP

@@ -1,29 +1,33 @@
 // =============================================================================
 //  src/http/Response.cpp
 //  OWNER: [ilelmahi]
-//  PURPOSE: Response struct helpers.  Serialization lives in
-//           ResponseSerializer.cpp.
 // =============================================================================
 
 #include "Response.hpp"
 #include "ErrorPages.hpp"
 
 Response::Response()
-	: status_code(200)
-	, status_message("OK")
-	, headers()
-	, body()
-{}
+    : status_code(200), status_message("OK"), headers(), body() {}
 
-void Response::setStatus(int code) {
-	status_code    = code;
-	status_message = ErrorPages::messageFor(code);
+void Response::reset() {
+    // TODO [ilelmahi]: status_code = 200; status_message = "OK";
+    //                  headers.clear(); body.clear();
 }
 
-void Response::setHeader(const std::string& name, const std::string& value) {
-	headers[name] = value;
+void Response::setStatus(int code) {
+    // TODO [ilelmahi]:
+    //   status_code = code;
+    //   status_message = ErrorPages::messageFor(code);
+    (void)code;
+}
+
+void Response::setHeader(const std::string& k, const std::string& v) {
+    // TODO [ilelmahi]: headers[k] = v;   (overwrite semantics)
+    (void)k; (void)v;
 }
 
 void Response::setBodyFromString(const std::string& s) {
-	body.assign(s.begin(), s.end());
+    // TODO [ilelmahi]:
+    //   body.assign(s.begin(), s.end());
+    (void)s;
 }

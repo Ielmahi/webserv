@@ -1,9 +1,9 @@
 // =============================================================================
 //  includes/Socket.hpp
-//  OWNER: [ostouayr]
-//  PURPOSE: listening socket abstraction.  One ListenSocket per
-//           host:port pair declared in the config.  Implements IFdHandler so
-//           the FdRegistry can hand it POLLIN events (a new client to accept).
+//  OWNER: [ostouayr]  -- the listening socket, one per host:port pair
+//
+//  Implements IFdHandler: when poll() says POLLIN on the listen fd,
+//  onPollIn() runs accept() and produces a new Connection.
 // =============================================================================
 
 #ifndef SOCKET_HPP
@@ -12,34 +12,35 @@
 #include "Common.hpp"
 #include "FdRegistry.hpp"
 
-class EventLoop;
+class EventLoop;  // forward decl, defined in EventLoop.hpp
 
 class ListenSocket : public IFdHandler {
 public:
-	// Build + bind + listen + set non-blocking.  Throws on error.
-	ListenSocket(const std::string& host,
-	             int port,
-	             const ServerConfig* srv_cfg,
-	             EventLoop* owner);
-	virtual ~ListenSocket();
+    // [ostouayr]: socket(), setsockopt(SO_REUSEADDR), fcntl(O_NONBLOCK),
+    //             bind(), listen(). Throws std::runtime_error on failure.
+    ListenSocket(const std::string& host,
+                 int port,
+                 const ServerConfig* cfg,
+                 EventLoop* loop);
 
-	int fd() const { return _fd; }
-	const ServerConfig* config() const { return _cfg; }
+    ~ListenSocket();
 
-	// ---- IFdHandler ----
-	virtual void onPollIn();   // accept() a new client, hand it to EventLoop
-	virtual void onPollOut();  // never happens for a listening socket
-	virtual void onPollErr();
+    int                  fd()  const;
+    const ServerConfig*  cfg() const;
+
+    // [ostouayr]: accept() loop; for each new client, build a Connection
+    //             and hand it off to EventLoop::addConnection().
+    virtual void onPollIn(int fd);
+    virtual void onPollOut(int fd);   // no-op: listen sockets never write
+    virtual void onPollErr(int fd);
 
 private:
-	int                   _fd;
-	std::string           _host;
-	int                   _port;
-	const ServerConfig*   _cfg;
-	EventLoop*            _loop;
+    int                  _fd;
+    const ServerConfig*  _cfg;
+    EventLoop*           _loop;
 
-	ListenSocket(const ListenSocket&);
-	ListenSocket& operator=(const ListenSocket&);
+    ListenSocket(const ListenSocket&);
+    ListenSocket& operator=(const ListenSocket&);
 };
 
 #endif // SOCKET_HPP

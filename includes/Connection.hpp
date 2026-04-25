@@ -1,9 +1,9 @@
 // =============================================================================
 //  includes/Connection.hpp
-//  OWNER: [ostouayr]   (layout is shared; ilelmahi & oachbani read/mutate
-//                       specific fields via documented entry-points only)
-//  PURPOSE: one struct per accepted client.  Lives from accept() until
-//           disconnect.  Central piece — do NOT add fields without peer review.
+//  OWNER: [ostouayr]  -- per-client state, allocated on accept()
+//
+//  All three teammates touch fields on this struct. Edits to its layout
+//  REQUIRE team agreement (it is a contract). Do not add fields silently.
 // =============================================================================
 
 #ifndef CONNECTION_HPP
@@ -12,62 +12,33 @@
 #include "Common.hpp"
 #include "Request.hpp"
 #include "Response.hpp"
-#include "FdRegistry.hpp"
-
 #include <netinet/in.h>
 #include <ctime>
 
-class EventLoop;
+struct Connection {
+    int                  fd;                     // client socket
+    sockaddr_in          client_addr;            // peer address
+    ConnState            state;                  // see Common.hpp
+    std::time_t          last_activity;          // for idle timeout
+    const ServerConfig*  server_cfg;             // which server this client hit
 
-class Connection : public IFdHandler {
-public:
-	// --- identity / transport ----------------------------------------------
-	int                 fd;
-	struct sockaddr_in  client_addr;
+    std::vector<char>    recv_buf;               // bytes read, not yet parsed
+    std::vector<char>    send_buf;               // bytes to send, not yet sent
 
-	// --- which server (from config) accepted this client -------------------
-	const ServerConfig* server_cfg;
+    RequestParser*       parser;                 // [ilelmahi] owns the type
+    Request              current_request;
+    CgiSession*          cgi_session;            // [oachbani] owns the type
+    Response             current_response;
 
-	// --- state machine (see ConnState in Common.hpp) -----------------------
-	ConnState           state;
+    Connection();
+    ~Connection();
 
-	// --- I/O buffers (owned by ostouayr, read by ilelmahi) -----------------
-	std::vector<char>   recv_buf;  // raw bytes from recv(), consumed by parser
-	std::vector<char>   send_buf;  // wire-format response, drained by send()
-	std::size_t         send_off;  // how many bytes of send_buf have been sent
-
-	// --- HTTP state (owned by ilelmahi) ------------------------------------
-	RequestParser*      parser;
-	Request             current_request;
-	Response            current_response;
-
-	// --- CGI state (owned by oachbani) -------------------------------------
-	CgiSession*         cgi_session;  // NULL unless state == CS_CGI_RUNNING
-
-	// --- timeout tracking (owned by ostouayr) ------------------------------
-	std::time_t         last_activity;
-
-	// --- back-reference so handlers can call loop.setWritable etc. ---------
-	EventLoop*          loop;
-
-	Connection(int fd,
-	           const struct sockaddr_in& addr,
-	           const ServerConfig* srv,
-	           EventLoop* owner);
-	virtual ~Connection();
-
-	// True when now - last_activity > timeout_seconds.
-	bool isIdle(std::time_t now, int timeout_seconds) const;
-
-	// ---- IFdHandler ----
-	virtual void onPollIn();
-	virtual void onPollOut();
-	virtual void onPollErr();
+    // [ostouayr]: true if last_activity older than `timeout_seconds` ago
+    bool isIdle(int timeout_seconds) const;
 
 private:
-	// non-copyable
-	Connection(const Connection&);
-	Connection& operator=(const Connection&);
+    Connection(const Connection&);
+    Connection& operator=(const Connection&);
 };
 
 #endif // CONNECTION_HPP

@@ -1,99 +1,82 @@
 // =============================================================================
 //  src/http/RequestParser.cpp
 //  OWNER: [ilelmahi]
-//  PURPOSE: incremental HTTP/1.1 request parser.  STUB: skeleton with the
-//           state machine wired up.  Real parsing is ilelmahi's job.
 //
-//  BIG TODO [ilelmahi]:
-//     (a) ST_REQUEST_LINE:
-//           - accumulate bytes until first \r\n
-//           - split into METHOD SP URI SP VERSION
-//           - fill out.method_str, out.method (map to enum), out.uri
-//           - split URI on '?' -> out.path + out.query
-//           - %-decode out.path (e.g. "%20" -> " ")
-//           - reject garbage with _http_error=400
-//     (b) ST_HEADERS:
-//           - accumulate until empty CRLF line (\r\n\r\n)
-//           - for each header line "Name: value", lowercase Name, trim
-//             whitespace around value, insert into out.headers
-//           - reject invalid header syntax with _http_error=400
-//           - reject header blocks larger than some limit (e.g. 8 KiB)
-//             with _http_error=431
-//           - Decide body mode:
-//               * no body expected (GET/DELETE typically) -> ST_DONE
-//               * Content-Length present -> ST_BODY_CONTENT_LENGTH
-//               * Transfer-Encoding: chunked -> ST_BODY_CHUNKED
-//               * both present -> 400 (RFC says reject)
-//     (c) ST_BODY_CONTENT_LENGTH:
-//           - copy bytes into out.body until _body_read == _content_length
-//           - enforce client_max_body_size (413 if exceeded). The server
-//             config is not visible here — store the cap on the parser
-//             via a setter called from Connection::onPollIn, or check
-//             the cap in the caller after PR_COMPLETE.
-//     (d) ST_BODY_CHUNKED:
-//           - delegate to ChunkedDecoder; when it reports CH_DONE, set DONE
+//  Stateful HTTP request parser. Fed bytes by [ostouayr]'s read loop.
 // =============================================================================
 
 #include "RequestParser.hpp"
 
 RequestParser::RequestParser()
-	: _state(ST_REQUEST_LINE)
-	, _buffer()
-	, _content_length(0)
-	, _body_read(0)
-	, _http_error(0)
-{}
+    : _state(ST_REQUEST_LINE), _req(), _error_reason(), _bytes_expected(0) {}
 
 RequestParser::~RequestParser() {}
 
+ParseResult RequestParser::feedBytes(const char* buf, std::size_t n) {
+    // TODO [ilelmahi]: the heart of the HTTP parser. State machine:
+    //
+    //   ST_REQUEST_LINE:
+    //     accumulate bytes into a line buffer; when "\r\n" seen,
+    //     call parseRequestLine(line). On success move to ST_HEADERS.
+    //
+    //   ST_HEADERS:
+    //     for each "\r\n"-terminated line: if line is empty, headers done.
+    //       - if Transfer-Encoding: chunked   -> ST_BODY_CHUNKED
+    //       - else if Content-Length > 0      -> ST_BODY_CONTENT_LENGTH,
+    //                                            _bytes_expected = CL
+    //       - else                            -> ST_DONE (return COMPLETE)
+    //     Otherwise call parseHeaderLine(line).
+    //
+    //   ST_BODY_CONTENT_LENGTH:
+    //     append min(n, _bytes_expected) bytes to _req.body.
+    //     decrement _bytes_expected. when 0 -> ST_DONE.
+    //
+    //   ST_BODY_CHUNKED:
+    //     delegate to a ChunkedDecoder member; on CHUNK_DONE -> ST_DONE.
+    //
+    //   On any malformed input: call fail(reason); return PARSE_ERROR.
+    //
+    // Important: bytes may arrive in arbitrary chunks. The parser must
+    // tolerate: a header line split across two recv()s, an empty recv,
+    // body bytes arriving with the headers in the same buffer, etc.
+    (void)buf; (void)n;
+    return PARSE_INCOMPLETE;
+}
+
+const Request&     RequestParser::getRequest()  const { return _req; }
+const std::string& RequestParser::errorReason() const { return _error_reason; }
+
 void RequestParser::reset() {
-	_state          = ST_REQUEST_LINE;
-	_buffer.clear();
-	_content_length = 0;
-	_body_read      = 0;
-	_http_error     = 0;
+    // TODO [ilelmahi]:
+    //   _state = ST_REQUEST_LINE;
+    //   _req.reset();
+    //   _error_reason.clear();
+    //   _bytes_expected = 0;
 }
 
-ParseResult RequestParser::feedBytes(const char* buf, std::size_t n, Request& out) {
-	(void)buf;
-	(void)n;
-	(void)out;
-	// TODO [ilelmahi]: drive the state machine described at the top of the
-	// file.  Loop until we either need more bytes (return PR_INCOMPLETE),
-	// reach ST_DONE (return PR_COMPLETE), or error out (return PR_ERROR).
-	return PR_INCOMPLETE;
+bool RequestParser::parseRequestLine(const std::string& line) {
+    // TODO [ilelmahi]:
+    //   split into 3 tokens by space: method, uri, version.
+    //   - method must be one of GET POST DELETE (else 501 Not Implemented).
+    //   - uri must start with '/'.
+    //   - version must be "HTTP/1.0" or "HTTP/1.1".
+    //   split uri into _req.path and _req.query at the first '?'.
+    //   set _req.method enum from method string.
+    (void)line;
+    return false;
 }
 
-// ---- internal helpers (stub) ----------------------------------------------
-
-ParseResult RequestParser::parseRequestLine(Request& out) {
-	(void)out;
-	// TODO [ilelmahi]: see step (a) in the file header.
-	return PR_INCOMPLETE;
+bool RequestParser::parseHeaderLine(const std::string& line) {
+    // TODO [ilelmahi]:
+    //   find first ':', split into key/value.
+    //   trim leading/trailing whitespace from value.
+    //   lowercase key, then _req.headers[key] = value.
+    //   reject lines with no colon or with whitespace before colon (RFC 7230).
+    (void)line;
+    return false;
 }
 
-ParseResult RequestParser::parseHeaders(Request& out) {
-	(void)out;
-	// TODO [ilelmahi]: see step (b) in the file header.
-	return PR_INCOMPLETE;
-}
-
-ParseResult RequestParser::parseBodyContentLength(const char* buf,
-                                                  std::size_t n,
-                                                  Request& out) {
-	(void)buf;
-	(void)n;
-	(void)out;
-	// TODO [ilelmahi]: see step (c) in the file header.
-	return PR_INCOMPLETE;
-}
-
-ParseResult RequestParser::parseBodyChunked(const char* buf,
-                                            std::size_t n,
-                                            Request& out) {
-	(void)buf;
-	(void)n;
-	(void)out;
-	// TODO [ilelmahi]: see step (d) in the file header.
-	return PR_INCOMPLETE;
+void RequestParser::fail(const std::string& reason) {
+    _state = ST_ERROR;
+    _error_reason = reason;
 }

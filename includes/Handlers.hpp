@@ -1,58 +1,39 @@
 // =============================================================================
 //  includes/Handlers.hpp
-//  OWNER: [oachbani]
-//  PURPOSE: free-function handlers dispatched by Router.  Each takes a
-//           Request + the matched LocationConfig + server config, returns a
-//           Response.  Handlers touch the filesystem (read, stat, opendir)
-//           but never block on the network.
+//  OWNER: [oachbani]  -- per-feature handler functions, called by Router
+//
+//  Free functions (not a class) so each can live in its own .cpp.
 // =============================================================================
 
 #ifndef HANDLERS_HPP
 #define HANDLERS_HPP
 
 #include "Common.hpp"
+#include "Config.hpp"
 #include "Request.hpp"
 #include "Response.hpp"
-#include "Config.hpp"
 
-namespace Handlers {
+// [oachbani]: open + read file at fs_path, set MIME via MimeTypes::fromPath.
+//             404 if missing, 403 if no read permission.
+Response handleStaticFile(const std::string& fs_path,
+                          const LocationConfig& loc);
 
-	// GET on a regular file.
-	// [oachbani] TODO: open with open(O_RDONLY), stat for size, read whole
-	// file into Response::body, set Content-Type via MimeTypes::fromPath.
-	Response handleStaticFile(const Request& req,
-	                          const std::string& fs_path,
-	                          const ServerConfig& srv);
+// [oachbani]: parse multipart body, write each file to loc.upload_path.
+//             201 on success.
+Response handleUpload(const Request& req,
+                      const LocationConfig& loc);
 
-	// GET on a directory with autoindex on.
-	// [oachbani] TODO: opendir/readdir, build an HTML listing page, set
-	// Content-Type: text/html.
-	Response handleAutoindex(const Request& req,
-	                         const std::string& fs_path,
-	                         const LocationConfig& loc,
-	                         const ServerConfig& srv);
+// [oachbani]: unlink fs_path. 204 on success, 404 if missing, 403 if not allowed.
+Response handleDelete(const std::string& fs_path,
+                      const LocationConfig& loc);
 
-	// POST upload.
-	// [oachbani] TODO: if Content-Type is multipart/form-data, call
-	// MultipartParser and write each part with a filename to loc.upload_path.
-	// Otherwise, if upload is allowed, write the raw body under a
-	// generated filename.  Return 201 Created or 4xx.
-	Response handleUpload(const Request& req,
-	                      const LocationConfig& loc,
-	                      const ServerConfig& srv);
+// [oachbani]: build an HTML page listing entries in fs_path (autoindex).
+//             Triggered when the URI maps to a directory and loc.autoindex is true.
+Response handleAutoindex(const std::string& fs_path,
+                         const std::string& uri,
+                         const LocationConfig& loc);
 
-	// DELETE.
-	// [oachbani] TODO: check the resolved path exists, is inside loc.root,
-	// unlink() it, return 204.
-	Response handleDelete(const Request& req,
-	                      const std::string& fs_path,
-	                      const ServerConfig& srv);
-
-	// 301/302 from LocationConfig::redirect.
-	// [oachbani] TODO: parse "<code> <url>" from loc.redirect, emit the
-	// matching Location: header.
-	Response handleRedirect(const LocationConfig& loc);
-
-} // namespace Handlers
+// [oachbani]: 301 with Location: <target>
+Response handleRedirect(const std::string& target);
 
 #endif // HANDLERS_HPP

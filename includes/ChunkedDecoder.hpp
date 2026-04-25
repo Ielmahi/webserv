@@ -1,13 +1,10 @@
 // =============================================================================
 //  includes/ChunkedDecoder.hpp
-//  OWNER: [ilelmahi]
-//  PURPOSE: Transfer-Encoding: chunked decoder.  Feeds bytes in, appends
-//           decoded bytes to Request::body.  Used by RequestParser when the
-//           request has Transfer-Encoding: chunked.
+//  OWNER: [ilelmahi]  -- decodes "Transfer-Encoding: chunked" bodies
 //
-//           IMPORTANT: the subject says CGI must receive an un-chunked body,
-//           with EOF at the end.  Chunked decoding therefore also runs before
-//           writing to the CGI's stdin pipe.
+//  Used by RequestParser when the request has chunked encoding.
+//  Subject IV.3: "for chunked requests, your server needs to un-chunk
+//  them, the CGI will expect EOF as the end of the body".
 // =============================================================================
 
 #ifndef CHUNKED_DECODER_HPP
@@ -17,33 +14,32 @@
 
 class ChunkedDecoder {
 public:
-	ChunkedDecoder();
+    enum Status {
+        CHUNK_NEED_MORE,    // call again with more bytes
+        CHUNK_DONE,         // terminator chunk reached
+        CHUNK_ERROR         // malformed
+    };
 
-	// Consume `buf[0..n)`.  Appends any fully-decoded payload bytes to `out`.
-	// Returns:
-	//   PR_INCOMPLETE -> need more bytes
-	//   PR_COMPLETE   -> saw the 0-length terminator; decoding finished
-	//   PR_ERROR      -> malformed chunk header or size
-	//
-	// [ilelmahi] TODO: implement chunk-size line parsing (hex), payload copy,
-	// \r\n between chunks, final 0\r\n\r\n.
-	ParseResult feed(const char* buf, std::size_t n, std::vector<char>& out);
+    ChunkedDecoder();
 
-	void reset();
+    // [ilelmahi]: feed n bytes; append decoded payload to `out`
+    Status feed(const char* buf, std::size_t n, std::vector<char>& out);
+
+    void reset();
 
 private:
-	enum State {
-		CH_SIZE = 0,  // reading chunk-size line
-		CH_DATA,      // copying chunk_size bytes into `out`
-		CH_CRLF,      // consuming the \r\n that follows each chunk's data
-		CH_DONE,      // final 0-chunk seen
-		CH_ERROR
-	};
+    enum State {
+        ST_SIZE_LINE,       // reading "<hex>\r\n"
+        ST_CHUNK_DATA,      // reading exactly _remaining bytes
+        ST_CHUNK_CRLF,      // expecting trailing "\r\n"
+        ST_TRAILER,         // optional trailer headers
+        ST_DONE,
+        ST_ERROR
+    };
 
-	State         _state;
-	std::string   _line_buf;
-	std::size_t   _chunk_size;
-	std::size_t   _chunk_read;
+    State         _state;
+    std::string   _size_line;        // accumulator for hex size
+    std::size_t   _remaining;        // bytes left in current chunk
 };
 
 #endif // CHUNKED_DECODER_HPP

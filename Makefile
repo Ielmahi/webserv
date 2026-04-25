@@ -1,36 +1,30 @@
 # =============================================================================
 #  Makefile
 #  OWNER: [ostouayr]
-#  NOTE: every source file listed below is tagged with its owner so that each
-#        teammate knows what belongs to them at a glance.
+#
+#  Subject IV requires NAME, all, clean, fclean, re. C++98, -Wall -Wextra -Werror.
 # =============================================================================
 
-NAME        := webserv
+NAME      := webserv
 
-CXX         := c++
-CXXFLAGS    := -Wall -Wextra -Werror -std=c++98 -Iincludes
-DEPFLAGS    := -MMD -MP
+CXX       := c++
+CXXFLAGS  := -Wall -Wextra -Werror -std=c++98 -Iincludes
+LDFLAGS   :=
 
-# ---------- SOURCES ---------------------------------------------------------
+# ----- Sources, grouped by owner ---------------------------------------------
 
-# [ostouayr] entry point + signal handling
-SRCS_OSTOUAYR_ENTRY := \
-	src/main.cpp
-
-# [ostouayr] configuration parsing and data
-SRCS_OSTOUAYR_CONFIG := \
+# [ostouayr]
+SRCS_OSTOUAYR := \
+	src/main.cpp \
 	src/config/Config.cpp \
-	src/config/ConfigParser.cpp
-
-# [ostouayr] transport layer + event loop
-SRCS_OSTOUAYR_NET := \
+	src/config/ConfigParser.cpp \
 	src/net/FdRegistry.cpp \
 	src/net/Socket.cpp \
 	src/net/Connection.cpp \
 	src/net/EventLoop.cpp
 
-# [ilelmahi] HTTP protocol
-SRCS_ILELMAHI_HTTP := \
+# [ilelmahi]
+SRCS_ILELMAHI := \
 	src/http/Request.cpp \
 	src/http/Response.cpp \
 	src/http/RequestParser.cpp \
@@ -40,51 +34,39 @@ SRCS_ILELMAHI_HTTP := \
 	src/http/ChunkedDecoder.cpp \
 	src/http/MultipartParser.cpp
 
-# [oachbani] routing + application handlers
-SRCS_OACHBANI_APP := \
+# [oachbani]
+SRCS_OACHBANI := \
 	src/app/Router.cpp \
 	src/app/StaticHandler.cpp \
 	src/app/UploadHandler.cpp \
 	src/app/DeleteHandler.cpp \
 	src/app/Autoindex.cpp \
-	src/app/RedirectHandler.cpp
-
-# [oachbani] CGI subsystem
-SRCS_OACHBANI_CGI := \
+	src/app/RedirectHandler.cpp \
 	src/cgi/CgiSession.cpp \
 	src/cgi/CgiExecutor.cpp
 
-SRCS := \
-	$(SRCS_OSTOUAYR_ENTRY) \
-	$(SRCS_OSTOUAYR_CONFIG) \
-	$(SRCS_OSTOUAYR_NET) \
-	$(SRCS_ILELMAHI_HTTP) \
-	$(SRCS_OACHBANI_APP) \
-	$(SRCS_OACHBANI_CGI)
+SRCS := $(SRCS_OSTOUAYR) $(SRCS_ILELMAHI) $(SRCS_OACHBANI)
+OBJS := $(SRCS:.cpp=.o)
+DEPS := $(OBJS:.o=.d)
 
-OBJDIR := build
-OBJS   := $(patsubst src/%.cpp,$(OBJDIR)/%.o,$(SRCS))
-DEPS   := $(OBJS:.o=.d)
-
-# ---------- RULES -----------------------------------------------------------
+# ----- Rules ------------------------------------------------------------------
 
 all: $(NAME)
 
 $(NAME): $(OBJS)
-	$(CXX) $(CXXFLAGS) $(OBJS) -o $(NAME)
+	$(CXX) $(CXXFLAGS) -o $@ $(OBJS) $(LDFLAGS)
 
-$(OBJDIR)/%.o: src/%.cpp
-	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(DEPFLAGS) -c $< -o $@
+%.o: %.cpp
+	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 clean:
-	rm -rf $(OBJDIR)
+	rm -f $(OBJS) $(DEPS)
 
 fclean: clean
 	rm -f $(NAME)
 
 re: fclean all
 
-.PHONY: all clean fclean re
-
 -include $(DEPS)
+
+.PHONY: all clean fclean re

@@ -1,89 +1,78 @@
 // =============================================================================
 //  src/net/EventLoop.cpp
 //  OWNER: [ostouayr]
-//  PURPOSE: top-level glue.  Builds listening sockets, drives the poll loop,
-//           sweeps idle connections once per second.  Fully working for M1.
+//
+//  Top-level orchestrator. This file is the SPINE of the server.
+//  It also defines the IFdHandler that drives the parse->route->serialize
+//  pipeline on each Connection (typically as an inner/anon class).
 // =============================================================================
 
 #include "EventLoop.hpp"
 #include "Socket.hpp"
 #include "Connection.hpp"
-#include "Config.hpp"
-
-#include <iostream>
-#include <ctime>
+#include "RequestParser.hpp"
+#include "Router.hpp"
+#include "CgiSession.hpp"
+#include "Response.hpp"
 
 EventLoop::EventLoop(const Config& cfg)
-	: _cfg(cfg), _registry(), _listeners(), _connections()
-{
-	buildListeners();
+    : _config(cfg), _registry(), _listeners(), _connections(),
+      _client_timeout(60) {
+    // TODO [ostouayr]: pick reasonable default timeout (60s is safe).
 }
 
 EventLoop::~EventLoop() {
-	// Tear down every live client first so their destructors can unregister.
-	for (std::map<int, Connection*>::iterator it = _connections.begin();
-	     it != _connections.end(); ++it) {
-		_registry.unregisterFd(it->first);
-		delete it->second;
-	}
-	_connections.clear();
-
-	for (std::size_t i = 0; i < _listeners.size(); ++i) {
-		_registry.unregisterFd(_listeners[i]->fd());
-		delete _listeners[i];
-	}
-	_listeners.clear();
+    // TODO [ostouayr]:
+    //   for (each Connection*) delete it; (its dtor closes fd, frees parser/cgi)
+    //   for (each ListenSocket*) delete it;
+    //   _registry destructor runs automatically.
 }
 
-// Build one ListenSocket per server block and register it for POLLIN.
-void EventLoop::buildListeners() {
-	for (std::size_t i = 0; i < _cfg.servers.size(); ++i) {
-		const ServerConfig& srv = _cfg.servers[i];
-		ListenSocket* ls = new ListenSocket(srv.host, srv.port, &srv, this);
-		_listeners.push_back(ls);
-		_registry.registerFd(ls->fd(), POLLIN, ls);
-	}
+void EventLoop::setup() {
+    // TODO [ostouayr]:
+    //   for (size_t i = 0; i < _config.servers.size(); ++i) {
+    //     const ServerConfig& s = _config.servers[i];
+    //     ListenSocket* ls = new ListenSocket(s.host, s.port, &s, this);
+    //     _listeners.push_back(ls);
+    //     // ListenSocket ctor already registered itself with _registry.
+    //   }
 }
 
-// ---- called from ListenSocket::onPollIn ------------------------------------
-void EventLoop::acceptConnection(int client_fd,
-                                 const struct sockaddr_in& addr,
-                                 const ServerConfig* srv) {
-	Connection* c = new Connection(client_fd, addr, srv, this);
-	_connections[client_fd] = c;
-	_registry.registerFd(client_fd, POLLIN, c);
+void EventLoop::run() {
+    // TODO [ostouayr]:
+    //   _registry.run();
+    //   (timeout sweep can live in _registry's loop, or be polled here via
+    //    a side channel -- either is fine. Keep it simple.)
 }
 
-// ---- called from Connection / CgiSession ----------------------------------
-void EventLoop::closeConnection(int client_fd) {
-	std::map<int, Connection*>::iterator it = _connections.find(client_fd);
-	if (it == _connections.end()) return;
-	_registry.unregisterFd(client_fd);
-	delete it->second;  // destructor close()s the fd
-	_connections.erase(it);
+void EventLoop::stop() {
+    _registry.stop();
 }
 
-// Once per run-iteration: drop anyone idle for too long.
-void EventLoop::sweepIdleConnections() {
-	const std::time_t now = std::time(0);
-	std::vector<int> victims;
-	for (std::map<int, Connection*>::iterator it = _connections.begin();
-	     it != _connections.end(); ++it) {
-		if (it->second->isIdle(now, CLIENT_TIMEOUT_SECONDS)) {
-			victims.push_back(it->first);
-		}
-	}
-	for (std::size_t i = 0; i < victims.size(); ++i) {
-		closeConnection(victims[i]);
-	}
+void EventLoop::addConnection(Connection* c) {
+    // TODO [ostouayr]:
+    //   _connections[c->fd] = c;
+    //   _registry.registerFd(c->fd, POLLIN, /* the ClientHandler for this conn */);
+    //
+    //   The ClientHandler is the object that implements onPollIn/onPollOut for
+    //   client sockets. Two common designs:
+    //     A. Make Connection itself implement IFdHandler.
+    //     B. Have a single ClientPipeline IFdHandler keyed by fd that looks up
+    //        the Connection from _connections.
+    //   Either works; pick one and stick to it. If A: rename header to make
+    //   Connection inherit from IFdHandler.
+    (void)c;
 }
 
-// ---- main loop -------------------------------------------------------------
-void EventLoop::run(bool* keep_running) {
-	// 1 second timeout so we come back regularly for idle sweeps even if
-	// nothing happens on the sockets.
-	while (*keep_running) {
-		_registry.run(1000, keep_running);
-		sweepIdleConnections();
-	}
+void EventLoop::removeConnection(int fd) {
+    // TODO [ostouayr]:
+    //   std::map<int,Connection*>::iterator it = _connections.find(fd);
+    //   if (it == _connections.end()) return;
+    //   _registry.unregisterFd(fd);
+    //   delete it->second;
+    //   _connections.erase(it);
+    (void)fd;
 }
+
+FdRegistry&    EventLoop::registry()        { return _registry; }
+const Config&  EventLoop::config()   const  { return _config; }

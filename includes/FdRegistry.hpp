@@ -1,10 +1,10 @@
 // =============================================================================
 //  includes/FdRegistry.hpp
-//  OWNER: [ostouayr]
-//  PURPOSE: single source of truth for every fd watched by poll().  Anyone who
-//           needs to add an fd (listen sockets, client sockets, CGI pipes)
-//           goes through this API.  NOBODY outside this class touches a raw
-//           pollfd array.  Ever.
+//  OWNER: [ostouayr]  -- the ONE place that touches the poll() fd array
+//
+//  Contract: anyone who needs a fd watched (listening sockets, client
+//  sockets, CGI pipes) calls registerFd(). Nobody else touches _pollfds.
+//  This is enforced socially, not by the type system. Respect it.
 // =============================================================================
 
 #ifndef FD_REGISTRY_HPP
@@ -13,47 +13,54 @@
 #include "Common.hpp"
 #include <poll.h>
 
-// Handler interface.  Every fd registered with FdRegistry points at an
-// IFdHandler.  When poll() reports a readiness event, FdRegistry dispatches
-// to the matching method.
+// -----------------------------------------------------------------------------
+// IFdHandler  --  any object that wants poll callbacks implements this
+// -----------------------------------------------------------------------------
 class IFdHandler {
 public:
-	virtual ~IFdHandler() {}
-	virtual void onPollIn()  = 0;   // POLLIN  (data ready)
-	virtual void onPollOut() = 0;   // POLLOUT (send buffer has room)
-	virtual void onPollErr() = 0;   // POLLERR / POLLHUP / POLLNVAL
+    virtual ~IFdHandler();
+
+    // [implementer-specific]: called when poll reports POLLIN
+    virtual void onPollIn(int fd)  = 0;
+    // [implementer-specific]: called when poll reports POLLOUT
+    virtual void onPollOut(int fd) = 0;
+    // [implementer-specific]: called on POLLERR / POLLHUP / POLLNVAL
+    virtual void onPollErr(int fd) = 0;
 };
 
+// -----------------------------------------------------------------------------
+// FdRegistry  --  the poll() loop driver
+// -----------------------------------------------------------------------------
 class FdRegistry {
 public:
-	FdRegistry();
-	~FdRegistry();
+    FdRegistry();
+    ~FdRegistry();
 
-	// Register/unregister an fd.  `events` is a POLLIN/POLLOUT bitmask.
-	// For a listening socket, use POLLIN.  For a writable-only CGI pipe stdin,
-	// use POLLOUT.  Most client sockets start with POLLIN only and get
-	// POLLOUT added via setWritable(fd, true) when there is data to send.
-	void registerFd(int fd, short events, IFdHandler* handler);
-	void unregisterFd(int fd);
+    // [ostouayr]: add fd with the given event mask (POLLIN | POLLOUT | ...)
+    void registerFd(int fd, short events, IFdHandler* h);
 
-	// Toggle POLLOUT on/off for an already-registered fd.
-	void setWritable(int fd, bool on);
+    // [ostouayr]: remove fd from the poll set; does NOT close the fd
+    void unregisterFd(int fd);
 
-	// Main loop.  Runs until *keep_running becomes false.
-	// `timeout_ms` is passed straight to poll().
-	void run(int timeout_ms, bool* keep_running);
+    // [ostouayr]: toggle POLLOUT interest on a fd that is already registered
+    void setWritable(int fd, bool yes);
 
-	// Visible so EventLoop can iterate for idle-timeout sweeps.
-	std::size_t size() const { return _pollfds.size(); }
+    // [ostouayr]: blocks in poll() forever, dispatches to handlers
+    void run();
+
+    // [ostouayr]: makes run() return on next iteration (signal handler safe)
+    void stop();
+
+    // [ostouayr]: read-only view of pollfds (for diagnostics only)
+    const std::vector<struct pollfd>& pollFds() const;
 
 private:
-	std::vector<struct pollfd>     _pollfds;
-	std::map<int, IFdHandler*>     _handlers;
+    std::vector<struct pollfd>     _pollfds;
+    std::map<int, IFdHandler*>     _handlers;
+    bool                           _running;
 
-	int findIndex(int fd) const;
-
-	FdRegistry(const FdRegistry&);
-	FdRegistry& operator=(const FdRegistry&);
+    FdRegistry(const FdRegistry&);
+    FdRegistry& operator=(const FdRegistry&);
 };
 
 #endif // FD_REGISTRY_HPP

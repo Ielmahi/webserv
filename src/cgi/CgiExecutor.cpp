@@ -1,18 +1,28 @@
 // =============================================================================
 //  src/cgi/CgiExecutor.cpp
 //  OWNER: [oachbani]
-//  PURPOSE: small helpers used by CgiSession::start().  Kept separate so the
-//           fork/execve code can be unit-tested in isolation from pipe and
-//           poll bookkeeping.  STUB.
 //
-//  Put here any helpers you want to share:
-//    - buildArgv(interpreter, script) -> char** (and a matching freeArgv)
-//    - buildEnvp(const std::map<std::string,std::string>&) -> char**
-//    - execInChild(...) that does dup2, chdir, execve, exit(127)
+//  Optional helper module. Use it to keep CgiSession.cpp from getting huge:
+//  put the fork/execve plumbing here as free functions and call them from
+//  CgiSession::start(). Keep CgiSession focused on lifecycle + I/O.
 //
-//  [oachbani] TODO: move the execve-related subroutines out of
-//  CgiSession::start() into this file once the stub there is implemented.
+//  If you'd rather inline everything in CgiSession.cpp, leave this file
+//  empty (it's still in the Makefile so the build stays consistent).
 // =============================================================================
 
-// Deliberately empty for now: the Makefile lists this file so nothing else
-// needs to change when you start filling it in.
+// TODO [oachbani]: optional helpers, e.g.:
+//
+//   namespace cgi {
+//       // converts buildEnv() string list -> char*[] for execve()
+//       std::vector<char*> envToCArray(const std::vector<std::string>& env);
+//
+//       // builds argv: { interpreter, script_path, NULL }
+//       std::vector<char*> buildArgv(const std::string& interpreter,
+//                                    const std::string& script);
+//
+//       // executes the child path of fork(): dup2 + chdir + execve
+//       void runChild(int pipe_in_read, int pipe_out_write,
+//                     const std::string& script,
+//                     const std::string& interpreter,
+//                     const std::vector<std::string>& env);
+//   }

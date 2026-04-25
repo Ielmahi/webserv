@@ -1,46 +1,44 @@
 // =============================================================================
 //  src/http/ChunkedDecoder.cpp
 //  OWNER: [ilelmahi]
-//  PURPOSE: Transfer-Encoding: chunked decoder.  STUB.
-//
-//  The wire format:
-//      chunk       = chunk-size CRLF chunk-data CRLF
-//      chunk-size  = 1*HEXDIG      (may carry ";extension" we can ignore)
-//      last-chunk  = "0" CRLF
-//      trailer     = *(header CRLF)
-//      chunked-body= *chunk last-chunk trailer CRLF
 // =============================================================================
 
 #include "ChunkedDecoder.hpp"
 
 ChunkedDecoder::ChunkedDecoder()
-	: _state(CH_SIZE)
-	, _line_buf()
-	, _chunk_size(0)
-	, _chunk_read(0)
-{}
+    : _state(ST_SIZE_LINE), _size_line(), _remaining(0) {}
 
-void ChunkedDecoder::reset() {
-	_state = CH_SIZE;
-	_line_buf.clear();
-	_chunk_size = 0;
-	_chunk_read = 0;
+ChunkedDecoder::Status ChunkedDecoder::feed(const char* buf, std::size_t n,
+                                            std::vector<char>& out) {
+    // TODO [ilelmahi]: state machine
+    //
+    //   ST_SIZE_LINE:
+    //     read bytes into _size_line until "\r\n".
+    //     parse hex up to ';' (chunk extensions ignored).
+    //     if size == 0: move to ST_TRAILER.
+    //     else:        _remaining = size; move to ST_CHUNK_DATA.
+    //
+    //   ST_CHUNK_DATA:
+    //     append min(available, _remaining) bytes to `out`.
+    //     when _remaining hits 0: move to ST_CHUNK_CRLF.
+    //
+    //   ST_CHUNK_CRLF:
+    //     expect exactly "\r\n"; back to ST_SIZE_LINE.
+    //
+    //   ST_TRAILER:
+    //     read trailer headers (we ignore them) until empty line "\r\n".
+    //     then ST_DONE -> return CHUNK_DONE.
+    //
+    //   On any malformed input -> ST_ERROR -> CHUNK_ERROR.
+    //
+    //   Note: input bytes may straddle state boundaries, so process in
+    //   a loop that consumes whatever is available at each step.
+    (void)buf; (void)n; (void)out;
+    return CHUNK_NEED_MORE;
 }
 
-ParseResult ChunkedDecoder::feed(const char* buf, std::size_t n,
-                                 std::vector<char>& out) {
-	(void)buf;
-	(void)n;
-	(void)out;
-	// TODO [ilelmahi]:
-	//   while there are bytes left in buf:
-	//     CH_SIZE: accumulate chars into _line_buf until \r\n; parse hex.
-	//              If 0 -> CH_DONE (consume possible trailer then final \r\n).
-	//              Else _chunk_size = hex, _chunk_read = 0, state = CH_DATA.
-	//     CH_DATA: copy min(remaining, _chunk_size - _chunk_read) into `out`.
-	//              When _chunk_read == _chunk_size -> state = CH_CRLF.
-	//     CH_CRLF: expect \r\n exactly; consume it; state = CH_SIZE.
-	//     CH_DONE: return PR_COMPLETE.
-	//     Any deviation -> state = CH_ERROR and return PR_ERROR.
-	return PR_INCOMPLETE;
+void ChunkedDecoder::reset() {
+    _state = ST_SIZE_LINE;
+    _size_line.clear();
+    _remaining = 0;
 }

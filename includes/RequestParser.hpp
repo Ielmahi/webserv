@@ -1,10 +1,12 @@
 // =============================================================================
 //  includes/RequestParser.hpp
-//  OWNER: [ilelmahi]
-//  PURPOSE: incremental HTTP/1.1 request parser.  Driven by Connection::onPollIn
-//           via feedBytes().  Fills Request& incrementally; returns
-//           PR_INCOMPLETE until the full request (headers + body) is known,
-//           then PR_COMPLETE.  PR_ERROR means respond 400 and close.
+//  OWNER: [ilelmahi]  -- byte stream  ->  Request struct
+//
+//  Stateful, one instance per Connection. Allocated by [ostouayr] in
+//  Connection's constructor. Fed bytes by [ostouayr]'s read loop.
+//
+//  Returns COMPLETE when the full request (line + headers + body) is
+//  parsed. After COMPLETE, [oachbani]'s Router consumes getRequest().
 // =============================================================================
 
 #ifndef REQUEST_PARSER_HPP
@@ -15,51 +17,47 @@
 
 class RequestParser {
 public:
-	RequestParser();
-	~RequestParser();
+    RequestParser();
+    ~RequestParser();
 
-	// Consume `buf[0..n)`.  Appends progress to `out`.  Returns:
-	//   PR_INCOMPLETE  -> keep feeding more bytes
-	//   PR_COMPLETE    -> `out` is fully valid, hand it to the Router
-	//   PR_ERROR       -> malformed; Connection should send 400 and close
-	//
-	// [ilelmahi] TODO: implement the full state machine described in _state.
-	ParseResult feedBytes(const char* buf, std::size_t n, Request& out);
+    // [ilelmahi]: feed bytes, advance state machine.
+    //   PARSE_INCOMPLETE -> need more bytes
+    //   PARSE_COMPLETE   -> full request available via getRequest()
+    //   PARSE_ERROR      -> malformed; check errorReason() and 400/etc.
+    ParseResult feedBytes(const char* buf, std::size_t n);
 
-	// Call when a connection is reused (keep-alive) before the next request.
-	void reset();
+    const Request&        getRequest()   const;
+    const std::string&    errorReason()  const;
 
-	// Exposed so Connection/Router can decide on the error response code
-	// (400 vs 413 vs 501 ...).
-	int httpErrorCode() const { return _http_error; }
+    // [ilelmahi]: prepare for the next request on a kept-alive conn
+    void reset();
 
 private:
-	// --- state machine ---
-	// [ilelmahi] TODO: advance through these in feedBytes().
-	enum State {
-		ST_REQUEST_LINE = 0, // have not yet parsed "METHOD URI HTTP/x.y\r\n"
-		ST_HEADERS,          // parsing header lines until the terminating \r\n
-		ST_BODY_CONTENT_LENGTH, // fixed-length body based on Content-Length
-		ST_BODY_CHUNKED,     // chunked body, delegate to ChunkedDecoder
-		ST_DONE,             // PR_COMPLETE already returned; reset() to reuse
-		ST_ERROR             // PR_ERROR; inspect httpErrorCode()
-	};
+    enum State {
+        ST_REQUEST_LINE,           // waiting for "METHOD URI HTTP/x.y\r\n"
+        ST_HEADERS,                // accumulating headers until \r\n\r\n
+        ST_BODY_CONTENT_LENGTH,    // reading exactly Content-Length bytes
+        ST_BODY_CHUNKED,           // delegating to ChunkedDecoder
+        ST_DONE,
+        ST_ERROR
+    };
 
-	State         _state;
-	std::string   _buffer;          // accumulator for line-based parsing
-	std::size_t   _content_length;  // valid only in ST_BODY_CONTENT_LENGTH
-	std::size_t   _body_read;
-	int           _http_error;      // set when transitioning to ST_ERROR
+    State           _state;
+    Request         _req;
+    std::string     _error_reason;
+    std::size_t     _bytes_expected;     // remaining body bytes to read
 
-	// Internal helpers (implement in .cpp; keep private so the state machine
-	// remains the only public contract).
-	ParseResult parseRequestLine(Request& out);
-	ParseResult parseHeaders(Request& out);
-	ParseResult parseBodyContentLength(const char* buf, std::size_t n, Request& out);
-	ParseResult parseBodyChunked(const char* buf, std::size_t n, Request& out);
+    // [ilelmahi]: parse the request line; returns false on malformed
+    bool parseRequestLine(const std::string& line);
 
-	RequestParser(const RequestParser&);
-	RequestParser& operator=(const RequestParser&);
+    // [ilelmahi]: parse one header line "Key: value"; returns false on bad
+    bool parseHeaderLine(const std::string& line);
+
+    // [ilelmahi]: transition to ST_ERROR with `reason`
+    void fail(const std::string& reason);
+
+    RequestParser(const RequestParser&);
+    RequestParser& operator=(const RequestParser&);
 };
 
 #endif // REQUEST_PARSER_HPP
