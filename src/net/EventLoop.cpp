@@ -29,6 +29,7 @@ EventLoop::~EventLoop() {
 }
 
 void EventLoop::setup() {
+
     // TODO [ostouayr]:
     //   for (size_t i = 0; i < _config.servers.size(); ++i) {
     //     const ServerConfig& s = _config.servers[i];
@@ -36,6 +37,7 @@ void EventLoop::setup() {
     //     _listeners.push_back(ls);
     //     // ListenSocket ctor already registered itself with _registry.
     //   }
+    ListenSocket *ls = new ListenSocket("0.0.0.0", 8080, NULL, this);
 }
 
 void EventLoop::run() {

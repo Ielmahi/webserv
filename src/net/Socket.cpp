@@ -20,6 +20,18 @@ ListenSocket::ListenSocket(const std::string& host, int port,
     //   5. bind(_fd, ...);   throw on failure
     //   6. listen(_fd, SOMAXCONN);
     //   7. register self with the loop's FdRegistry: registerFd(_fd, POLLIN, this).
+    _fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (_fd == -1)
+        throw std::runtime_error("Socket Failed");
+    int yes = 1;
+    setsockopt(_fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+    fcntl(_fd, F_SETFL, O_NONBLOCK);
+    struct sockaddr_in addr;
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = INADDR_ANY;
+    addr.sin_port = htons(port);
+    bind(_fd, (struct sockaddr *)&addr, sizeof (addr));
+    listen(_fd, 10);
     (void)host; (void)port;
 }
 

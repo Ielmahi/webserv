@@ -13,6 +13,10 @@
 #include "Common.hpp"
 #include "Config.hpp"
 #include "FdRegistry.hpp"
+#include "sys/socket.h"
+#include <netinet/in.h>
+#include "stdexcept"
+#include "fcntl.h"
 
 class ListenSocket;
 
