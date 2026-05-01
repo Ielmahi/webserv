@@ -32,7 +32,8 @@ ListenSocket::ListenSocket(const std::string& host, int port,
     addr.sin_port = htons(port);
     bind(_fd, (struct sockaddr *)&addr, sizeof (addr));
     listen(_fd, 10);
-    (void)host; (void)port;
+    _loop->registry().registerFd(_fd, POLLIN, this);
+    (void)host;
 }
 
 ListenSocket::~ListenSocket() {

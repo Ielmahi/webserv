@@ -28,7 +28,31 @@ void FdRegistry::registerFd(int fd, short events, IFdHandler* h) {
     //   - guard: if fd already in _handlers, replace events + handler
     //   - else: push struct pollfd{fd, events, 0} to _pollfds
     //           and _handlers[fd] = h
-    (void)fd; (void)events; (void)h;
+    struct pollfd fds;
+    std::map<int, IFdHandler*>::iterator it = _handlers.find(fd);
+    if (it == _handlers.end())
+    {
+        struct pollfd fds;
+        fds.fd = fd;
+        fds.events = events;
+        fds.revents = 0;
+        _pollfds.push_back(fds);
+        _handlers[fd] = h;
+    }
+    else
+    {
+        fds.fd = fd;
+        fds.revents = 0;
+        for(size_t i = 0; i < _pollfds.size(); i++)
+        {
+            if (_pollfds[i].fd == fd)
+            {
+                fds.events = events;
+                _pollfds[i] = fds;
+            }
+        }
+        _handlers[fd] = h;
+    }
 }
 
 void FdRegistry::unregisterFd(int fd) {
