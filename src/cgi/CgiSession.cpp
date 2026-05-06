@@ -62,19 +62,59 @@ bool CgiSession::start() {
 }
 
 void CgiSession::onPollIn(int fd) {
-    // TODO [oachbani]: read up to 64KiB from `fd` (which == _pipe_out[0]),
-    //                  append to _cgi_output. On 0 bytes: EOF -> close
-    //                  _pipe_out[0], unregisterFd, reapChild().
-    (void)fd;
+    char buffer[64536];
+
+    ssize_t bytes_readed = read(fd, buffer, sizeof(buffer));
+    if (bytes_readed > 0)
+    {
+        _cgi_output.insert(_cgi_output.end() , buffer, buffer + bytes_readed);
+        return;
+    }
+    else if (bytes_readed == 0)
+    {
+        _loop.registry().unregisterFd(fd);
+        close (fd);
+        this->reapChild();
+    }
+    else if (bytes_readed == -1)
+    {
+        _loop.registry().unregisterFd(fd);
+        close (fd);
+        _response.setStatus(500);
+        _finished = true;
+    }
 }
 
-void CgiSession::onPollOut(int fd) {
-    // TODO [oachbani]: write next chunk of _req.body starting at _body_written
-    //                  to `fd` (== _pipe_in[1]). Update _body_written.
-    //                  When all body sent: close _pipe_in[1], unregisterFd
-    //                  (so child sees EOF on stdin -- subject IV.3 says CGI
-    //                  expects EOF for chunked-unchunked bodies).
-    (void)fd;
+void CgiSession::onPollOut(int fd) 
+{
+    size_t total_size = _req.body.size();
+    if (total_size == 0)
+    {
+        _loop.registry().unregisterFd(fd);
+        close (fd);
+        return;
+    }
+    size_t bytes_remaining = total_size - _body_written;
+    size_t chunk_size = 64000;
+
+    if (bytes_remaining < chunk_size)
+        chunk_size = bytes_remaining;
+    ssize_t bytes_sent = write(fd, &_req.body[0] + _body_written, chunk_size);
+    if (bytes_sent > 0 )
+        _body_written += bytes_sent;
+    else if ( bytes_sent == -1)
+    {
+         _loop.registry().unregisterFd(fd);
+        close(fd);
+        _response.setStatus(500);
+        _finished = true;
+        return ;
+    }
+    if (_body_written >= total_size)
+    {
+        _loop.registry().unregisterFd(fd);
+        close(fd);
+    }
 }
 
 void CgiSession::onPollErr(int fd) {
@@ -98,13 +138,25 @@ void CgiSession::kill() {
 }
 
 void CgiSession::reapChild() {
-    // TODO [oachbani]:
-    //   int status;
-    //   pid_t r = waitpid(_pid, &status, WNOHANG);
-    //   if (r == 0) return;        // child still running, retry next tick
-    //   _child_reaped = true;
-    //   parseCgiOutput();
-    //   _finished = true;
+    int status;
+    pid_t result = waitpid(_pid, &status, WNOHANG);
+    if (result == _pid)
+        _child_reaped = true;
+    const char separator [] = "\r\n\r\n";
+
+    std::vector<char>::iterator split_pos = std :: search(_cgi_output.begin(), _cgi_output.end(), separator, separator + 4);
+
+    if (split_pos == _cgi_output.end())
+    {
+        _response.setStatus(500);
+        _finished = true;
+        return;
+    }
+
+    std :: vector<char> :: iterator body_start = split_pos + 4;
+    _response.body.assign(body_start, _cgi_output.end());
+    
+
 }
 
 bool             CgiSession::finished() const { return _finished; }
