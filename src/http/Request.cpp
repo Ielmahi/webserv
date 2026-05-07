@@ -7,7 +7,8 @@
 #include <cctype>
 #include <cstdlib>
 
-static std::string toLower(const std::string& s) {
+static std::string toLower(const std::string& s)
+{
     std::string out = s;
     for (std::string::size_type i = 0; i < out.size(); ++i)
         out[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(out[i])));
@@ -18,7 +19,8 @@ Request::Request()
     : method_str(), method(METHOD_UNKNOWN), uri(), path(), query(),
       version(), headers(), body() {}
 
-void Request::reset() {
+void Request::reset()
+{
     method_str.clear();
     method = METHOD_UNKNOWN;
     uri.clear();
@@ -29,7 +31,8 @@ void Request::reset() {
     body.clear();
 }
 
-std::string Request::getHeader(const std::string& name) const {
+std::string Request::getHeader(const std::string& name) const
+{
     std::string key = toLower(name);
     std::map<std::string, std::string>::const_iterator it = headers.find(key);
     if (it == headers.end())
@@ -37,7 +40,8 @@ std::string Request::getHeader(const std::string& name) const {
     return it->second;
 }
 
-bool Request::hasBody() const {
+bool Request::hasBody() const
+{
     std::string te = getHeader("Transfer-Encoding");
     if (!te.empty() && toLower(te) == "chunked")
         return true;
