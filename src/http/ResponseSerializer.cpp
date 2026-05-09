@@ -7,18 +7,30 @@
 
 #include "Response.hpp"
 #include "ErrorPages.hpp"
+#include <sstream>
 
 std::vector<char> ResponseSerializer::serialize(const Response& r) {
-    // TODO [ilelmahi]:
-    //   1. Build status line: "HTTP/1.1 <code> <message>\r\n"
-    //   2. Auto-add "Content-Length: <body.size()>" if not already in headers.
-    //   3. Add "Connection: close" (or "keep-alive" if you implement it).
-    //   4. For each header in r.headers: append "<key>: <value>\r\n"
-    //   5. Append "\r\n" to terminate headers.
-    //   6. Append r.body bytes.
-    //   7. Return as vector<char>.
-    (void)r;
-    return std::vector<char>();
+    std::ostringstream oss;
+
+    oss << "HTTP/1.1 " << r.status_code << " " << r.status_message << "\r\n";
+
+    if (r.headers.find("Content-Length") == r.headers.end())
+        oss << "Content-Length: " << r.body.size() << "\r\n";
+
+    if (r.headers.find("Connection") == r.headers.end())
+        oss << "Connection: close\r\n";
+
+    for (std::map<std::string, std::string>::const_iterator it = r.headers.begin();
+         it != r.headers.end(); ++it) {
+        oss << it->first << ": " << it->second << "\r\n";
+    }
+
+    oss << "\r\n";
+
+    std::string head = oss.str();
+    std::vector<char> out(head.begin(), head.end());
+    out.insert(out.end(), r.body.begin(), r.body.end());
+    return out;
 }
 
 Response ResponseSerializer::buildErrorResponse(
