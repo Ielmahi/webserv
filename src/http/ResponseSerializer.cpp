@@ -7,7 +7,10 @@
 
 #include "Response.hpp"
 #include "ErrorPages.hpp"
+#include "MimeTypes.hpp"
 #include <sstream>
+#include <fstream>
+#include <iterator>
 
 std::vector<char> ResponseSerializer::serialize(const Response& r) {
     std::ostringstream oss;
@@ -36,16 +39,21 @@ std::vector<char> ResponseSerializer::serialize(const Response& r) {
 Response ResponseSerializer::buildErrorResponse(
         int code,
         const std::map<int, std::string>& error_pages) {
-    // TODO [ilelmahi]:
-    //   Response r;
-    //   r.setStatus(code);
-    //   if (error_pages.count(code) and file is readable) {
-    //       open it, copy bytes into r.body, MIME from extension
-    //   } else {
-    //       r.setBodyFromString(ErrorPages::defaultBody(code));
-    //       r.setHeader("Content-Type", "text/html");
-    //   }
-    //   return r;
-    (void)code; (void)error_pages;
-    return Response();
+    Response r;
+    r.setStatus(code);
+
+    std::map<int, std::string>::const_iterator it = error_pages.find(code);
+    if (it != error_pages.end()) {
+        std::ifstream f(it->second.c_str(), std::ios::binary);
+        if (f.is_open()) {
+            std::istreambuf_iterator<char> begin(f), end;
+            r.body.assign(begin, end);
+            r.setHeader("Content-Type", MimeTypes::fromPath(it->second));
+            return r;
+        }
+    }
+
+    r.setBodyFromString(ErrorPages::defaultBody(code));
+    r.setHeader("Content-Type", "text/html");
+    return r;
 }
