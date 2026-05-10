@@ -32,7 +32,6 @@ void FdRegistry::registerFd(int fd, short events, IFdHandler* h) {
     std::map<int, IFdHandler*>::iterator it = _handlers.find(fd);
     if (it == _handlers.end())
     {
-        struct pollfd fds;
         fds.fd = fd;
         fds.events = events;
         fds.revents = 0;
@@ -59,7 +58,15 @@ void FdRegistry::unregisterFd(int fd) {
     // TODO [ostouayr]:
     //   - erase fd from _handlers
     //   - find and erase the matching entry in _pollfds (linear scan ok)
-    (void)fd;
+    _handlers.erase(fd);
+    for (size_t i = 0; i < _pollfds.size(); i++)
+    {
+        if (_pollfds[i].fd == fd)
+        {
+            _pollfds.erase(_pollfds.begin() + i);
+            return ;
+        }
+    }
 }
 
 void FdRegistry::setWritable(int fd, bool yes) {
@@ -67,7 +74,19 @@ void FdRegistry::setWritable(int fd, bool yes) {
     //   - find pollfd entry for `fd`
     //   - if yes: set POLLOUT bit in events; else clear it
     //   - leave POLLIN bit untouched
-    (void)fd; (void)yes;
+    for (size_t i = 0; i < _pollfds.size(); i++)
+    {
+        if (_pollfds[i].fd == fd)
+        {
+            if (yes == true)
+            {
+                _pollfds[i].events |= POLLOUT;
+            }
+            else
+                _pollfds[i].events &= ~POLLOUT;
+            return ;
+        }
+    }
 }
 
 void FdRegistry::run() {
@@ -83,6 +102,26 @@ void FdRegistry::run() {
     //        if POLLERR|POLLHUP|POLLNVAL -> handler->onPollErr(fd)
     //     (also: timeout sweep -- ask EventLoop, or expose a tick callback)
     //   }
+    _running = true;
+    while (_running)
+    {
+        int n = poll(&_pollfds[0], _pollfds.size(), 1000);
+        if (n < 0)
+        {
+            if (errno == EINTR)
+                continue;
+            else
+                break;
+        }
+        if (n == 0)
+            continue;
+        std::vector<struct pollfd> snapshot = _pollfds;
+        for (size_t i = 0; i < _pollfds.size(); i++)
+        {
+
+        }
+    }
+
     //
     //   IMPORTANT: subject says "Checking the value of errno to adjust the
     //              server behaviour is strictly forbidden after performing
