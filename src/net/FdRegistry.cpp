@@ -116,12 +116,41 @@ void FdRegistry::run() {
         if (n == 0)
             continue;
         std::vector<struct pollfd> snapshot = _pollfds;
-        for (size_t i = 0; i < _pollfds.size(); i++)
+        for (size_t i = 0; i < snapshot.size(); i++)
         {
+             if (snapshot[i].revents == 0)
+                continue;
+             if (snapshot[i].revents & (POLLERR | POLLHUP | POLLNVAL))
+            {
+                int fd = snapshot[i].fd;
+                std::map<int, IFdHandler*>::iterator it = _handlers.find(fd);
+                if (it == _handlers.end())
+                continue;
+                IFdHandler *handler = it->second;
+                handler->onPollErr(fd);
+                continue;
+            }
 
+            else if (snapshot[i].revents & POLLIN)
+            {
+                int fd = snapshot[i].fd;
+               std::map<int, IFdHandler*>::iterator it = _handlers.find(fd);
+               if (it  ==  _handlers.end())
+                continue;
+                IFdHandler *handler = it->second;
+                handler->onPollIn(fd);
+            }
+            if (snapshot[i].revents & POLLOUT)
+            {
+                int fd = snapshot[i].fd;
+                std::map<int, IFdHandler*>::iterator it = _handlers.find(fd);
+                if (it == _handlers.end())
+                    continue;
+                IFdHandler *handler = it->second;
+                handler->onPollOut(fd);
+            }
         }
     }
-
     //
     //   IMPORTANT: subject says "Checking the value of errno to adjust the
     //              server behaviour is strictly forbidden after performing

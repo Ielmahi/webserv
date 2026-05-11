@@ -7,6 +7,8 @@
 
 #include "Socket.hpp"
 #include "EventLoop.hpp"
+#include "Connection.hpp"
+#include "RequestParser.hpp"
 
 ListenSocket::ListenSocket(const std::string& host, int port,
                            const ServerConfig* cfg, EventLoop* loop)
@@ -33,18 +35,19 @@ ListenSocket::ListenSocket(const std::string& host, int port,
     bind(_fd, (struct sockaddr *)&addr, sizeof (addr));
     listen(_fd, 10);
     _loop->registry().registerFd(_fd, POLLIN, this);
-    (void)host;
 }
 
 ListenSocket::~ListenSocket() {
     // TODO [ostouayr]: if (_fd >= 0) close(_fd);
+    if (_fd >= 0)
+        close(_fd);
 }
 
 int ListenSocket::fd() const { return _fd; }
 
 const ServerConfig* ListenSocket::cfg() const { return _cfg; }
 
-void ListenSocket::onPollIn(int /*fd*/) {
+void ListenSocket::onPollIn(int fd) {
     // TODO [ostouayr]:
     //   loop:
     //     int cfd = accept(_fd, (sockaddr*)&addr, &len);
@@ -58,6 +61,23 @@ void ListenSocket::onPollIn(int /*fd*/) {
     //     c->state  = CONN_READING_REQUEST;
     //     c->last_activity = time(NULL);
     //     _loop->addConnection(c);
+    struct sockaddr_in addr;
+    socklen_t len = sizeof(addr);
+    while (true)
+    {
+        int newFd = accept(fd, (sockaddr*)&addr, &len);
+        if (newFd < 0)
+            break;
+        fcntl(newFd, F_SETFL, O_NONBLOCK);
+        Connection* c = new Connection;
+        c->fd = newFd;
+        c->client_addr = addr;
+        c->server_cfg = _cfg;
+        c->parser = new RequestParser;
+        c->state = CONN_READING_REQUEST;
+        c->last_activity = time(NULL);
+        _loop->addConnection(c);
+    }
 }
 
 void ListenSocket::onPollOut(int /*fd*/) {

@@ -17,6 +17,7 @@
 #include <netinet/in.h>
 #include "stdexcept"
 #include "fcntl.h"
+#include <unistd.h>
 
 class ListenSocket;
 

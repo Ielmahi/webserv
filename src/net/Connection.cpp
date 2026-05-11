@@ -32,10 +32,18 @@ Connection::~Connection() {
     //   delete parser;          // safe on null
     //   delete cgi_session;     // safe on null; its dtor closes pipes + reaps
     //   if (fd >= 0) close(fd);
+    delete parser;
+    parser = NULL;
+    delete cgi_session;
+    cgi_session = NULL;
+    if (fd >= 0)
+        close(fd);
+    fd = -1;
 }
 
 bool Connection::isIdle(int timeout_seconds) const {
     // TODO [ostouayr]: return (time(NULL) - last_activity) > timeout_seconds.
-    (void)timeout_seconds;
+    if(time(NULL) - last_activity > timeout_seconds)
+        return (true);
     return false;
 }
