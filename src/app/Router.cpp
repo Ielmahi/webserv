@@ -14,56 +14,65 @@ Router::Router(const Config& cfg, const ServerConfig& srv)
 
 Response Router::route(const Request& req,
                        Connection& conn,
-                       CgiSession*& out_cgi) {
-    // TODO [oachbani]:
-    //   out_cgi = NULL;
-    //   const LocationConfig* loc = _server.matchLocation(req.path);
-    //   if (!loc) return buildError(404);
-    //
-    //   if (!loc->allowsMethod(req.method_str)) return buildError(405);
-    //
-    //   if (req.body.size() > _server.client_max_body_size)
-    //       return buildError(413);
-    //
-    //   if (!loc->redirect.empty())
-    //       return handleRedirect(loc->redirect);
-    //
-    //   std::string fs_path = resolveUriToPath(req.path, *loc);
-    //   if (fs_path.find("..") != std::string::npos) return buildError(403);
-    //
-    //   // CGI dispatch -- if extension matches a configured CGI:
-    //   for (each entry in loc->cgi) {
-    //       if (fs_path ends with entry.first) {
-    //           out_cgi = new CgiSession(req, fs_path, entry.second,
-    //                                    *loc, conn, /* loop */ );
-    //           // caller (the connection IFdHandler) starts it and switches
-    //           // conn.state to CONN_WAITING_CGI. We return an empty Response;
-    //           // the real Response comes from CgiSession::response() later.
-    //           return Response();
-    //       }
-    //   }
-    //
-    //   switch (req.method) {
-    //     case METHOD_GET:    return handleGet   (req, *loc, fs_path);
-    //     case METHOD_POST:   return handlePost  (req, *loc, fs_path);
-    //     case METHOD_DELETE: return handleDelete(req, *loc, fs_path);
-    //     default:            return buildError(501);
-    //   }
-    (void)req; (void)conn; (void)out_cgi;
+                       CgiSession*& out_cgi,
+                        EventLoop& loop ) {
+    out_cgi = NULL;
+    const LocationConfig* loc = _server.matchLocation(req.path);
+    if (!loc)
+      return buildError(404);
+    if (!loc->allowsMethod(req.method_str))
+      return buildError(405);
+
+    if (req.body.size() > _server.client_max_body_size)
+      return buildError(413);
+
+    if (!loc->redirect.empty())
+      return handleRedirect(loc->redirect);
+    std::string fs_path = resolveUriToPath(req.path, *loc);
+    if (fs_path.find("..") != std::string::npos) 
+        return buildError(403);
+    
+    for(std :: map <std::string, std::string> :: const_iterator it = loc->cgi.begin(); it != loc->cgi.end() ; ++it)
+    {
+        const std::string& ext = it->first;
+        const std::string& interpreter = it->second;
+        if (fs_path.length() >= ext.length() && fs_path.compare(fs_path.length() - ext.length(), ext.length(), ext) == 0)
+        {
+            out_cgi = new CgiSession(req,fs_path,interpreter,*loc,conn, loop);
+            if (!out_cgi->start()) {
+                delete out_cgi;
+                out_cgi = NULL;
+                return buildError(500); 
+            }
+
+            Response cgi_placeholder;
+            cgi_placeholder.status_code = 200;
+            return cgi_placeholder;
+        }
+    }
+      switch (req.method) {
+        case METHOD_GET:    return handleGet   (req, *loc, fs_path);
+        case METHOD_POST:   return handlePost  (req, *loc, fs_path);
+        case METHOD_DELETE: return handleDelete(req, *loc, fs_path);
+        default:            return buildError(501);
+      }
     return Response();
 }
 
 std::string Router::resolveUriToPath(const std::string& uri,
                                      const LocationConfig& loc) {
-    // TODO [oachbani]:
-    //   1. strip the matched prefix `loc.path` from `uri`.
-    //   2. join with `loc.root`. Make sure exactly one '/' between them.
-    //   3. canonicalize: collapse "//" to "/", but DO NOT resolve ".."
-    //      (that's a 403; let the caller detect it).
-    //   4. example: uri="/images/cat.png", loc.path="/images", loc.root="/var/www/img"
-    //              -> "/var/www/img/cat.png"
-    (void)uri; (void)loc;
-    return "";
+    std :: string hard_drive_path = loc.root;
+    std :: string remaining_uri = uri.substr(loc.path.length());
+
+    if (!hard_drive_path.empty() && hard_drive_path[hard_drive_path.length() - 1] == '/'){
+        if (!remaining_uri.empty() && remaining_uri[0] == '/')
+            remaining_uri = remaining_uri.substr(1);
+    }
+    else
+        if (!remaining_uri.empty() && remaining_uri[0] != '/')
+            hard_drive_path += "/";
+
+    return hard_drive_path + remaining_uri;
 }
 
 Response Router::handleGet(const Request& r, const LocationConfig& l,
@@ -102,8 +111,5 @@ Response Router::handleDelete(const Request& r, const LocationConfig& l,
 }
 
 Response Router::buildError(int code) const {
-    // TODO [oachbani]:
-    //   return ResponseSerializer::buildErrorResponse(code, _server.error_pages);
-    (void)code;
-    return Response();
+    return ResponseSerializer::buildErrorResponse(code, _server.error_pages);
 }

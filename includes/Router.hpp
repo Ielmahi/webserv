@@ -31,7 +31,8 @@ public:
     //             Otherwise out_cgi stays NULL.
     Response route(const Request& req,
                    Connection& conn,
-                   CgiSession*& out_cgi);
+                   CgiSession*& out_cgi,
+                   EventLoop& loop);
 
     // [oachbani]: URI -> filesystem path using location.root.
     //             Strips matched prefix, joins with root, normalizes.

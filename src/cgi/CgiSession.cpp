@@ -9,6 +9,7 @@
 
 #include "CgiSession.hpp"
 #include "EventLoop.hpp"
+#include <signal.h>
 
 CgiSession::CgiSession(const Request& req,
                        const std::string& script_fs_path,
@@ -20,18 +21,19 @@ CgiSession::CgiSession(const Request& req,
       _loc(loc), _conn(conn), _loop(loop),
       _pid(-1), _body_written(0), _cgi_output(),
       _started_at(0), _finished(false), _child_reaped(false), _response() {
-    // TODO [oachbani]:
-    //   _pipe_in[0]  = _pipe_in[1]  = -1;
-    //   _pipe_out[0] = _pipe_out[1] = -1;
+      _pipe_in[0]  = _pipe_in[1]  = -1;
+      _pipe_out[0] = _pipe_out[1] = -1;
 }
 
 CgiSession::~CgiSession() {
-    // TODO [oachbani]:
-    //   close any of the four pipe fds that are still open.
-    //   if (_pid > 0 && !_child_reaped) {
-    //       kill(_pid, SIGKILL);
-    //       waitpid(_pid, NULL, 0);     // brief blocking is fine on shutdown
-    //   }
+    if (_pid > 0 && !_child_reaped) {
+        ::kill(_pid, SIGKILL);
+        waitpid(_pid, NULL, 0);
+    }
+    if (_pipe_in[0] != -1)  close(_pipe_in[0]);
+    if (_pipe_in[1] != -1)  close(_pipe_in[1]);
+    if (_pipe_out[0] != -1) close(_pipe_out[0]);
+    if (_pipe_out[1] != -1) close(_pipe_out[1]);
 }
 
 bool CgiSession::start() {
@@ -175,6 +177,54 @@ void CgiSession::reapChild() {
     pid_t result = waitpid(_pid, &status, WNOHANG);
     if (result == _pid)
         _child_reaped = true;
+    this->parseCgiOutput();
+}
+
+bool             CgiSession::finished() const { return _finished; }
+const Response&  CgiSession::response() const { return _response; }
+
+std::vector<std::string> CgiSession::buildEnv() const {
+   std::vector<std::string> env;
+
+    env.push_back("GATEWAY_INTERFACE=CGI/1.1");
+    env.push_back("SERVER_PROTOCOL=" + _req.version); 
+    env.push_back("SERVER_SOFTWARE=Webserv/1.0");
+
+    env.push_back("REQUEST_METHOD=" + _req.method_str);
+    env.push_back("SCRIPT_NAME=" + _script_path); 
+    env.push_back("QUERY_STRING=" + _req.query);
+
+    std::string contentType = _req.getHeader("content-type");
+    if (!contentType.empty()) {
+        env.push_back("CONTENT_TYPE=" + contentType);
+    }
+
+    std::string contentLength = _req.getHeader("content-length");
+    if (!contentLength.empty()) {
+        env.push_back("CONTENT_LENGTH=" + contentLength);
+    }
+
+    std::map<std::string, std::string>::const_iterator it = _req.headers.begin();
+    for (; it != _req.headers.end(); ++it) {
+        std::string key = it->first;
+        std::string value = it->second;
+        if (key == "content-type" || key == "content-length") {
+            continue;
+        }
+    std::string env_key = "HTTP_";
+        for (size_t i = 0 ; i < key.length(); i++)
+        {
+            if (key[i] == '-')
+                env_key += '_';
+            else
+                env_key += std::toupper(key[i]);
+        }
+        env.push_back(env_key + "=" + value);
+    }
+    return env;
+}
+
+void CgiSession::parseCgiOutput() {
     const char separator [] = "\r\n\r\n";
 
     std::vector<char>::iterator split_pos = std :: search(_cgi_output.begin(), _cgi_output.end(), separator, separator + 4);
@@ -227,62 +277,4 @@ void CgiSession::reapChild() {
         line_end = header_text.find("\r\n", line_start);
     }
     _finished = true;
-}
-
-bool             CgiSession::finished() const { return _finished; }
-const Response&  CgiSession::response() const { return _response; }
-
-std::vector<std::string> CgiSession::buildEnv() const {
-   std::vector<std::string> env;
-
-    env.push_back("GATEWAY_INTERFACE=CGI/1.1");
-    env.push_back("SERVER_PROTOCOL=" + _req.version); 
-    env.push_back("SERVER_SOFTWARE=Webserv/1.0");
-
-    env.push_back("REQUEST_METHOD=" + _req.method_str);
-    env.push_back("SCRIPT_NAME=" + _script_path); 
-    env.push_back("QUERY_STRING=" + _req.query);
-
-    std::string contentType = _req.getHeader("content-type");
-    if (!contentType.empty()) {
-        env.push_back("CONTENT_TYPE=" + contentType);
-    }
-
-    std::string contentLength = _req.getHeader("content-length");
-    if (!contentLength.empty()) {
-        env.push_back("CONTENT_LENGTH=" + contentLength);
-    }
-
-    std::map<std::string, std::string>::const_iterator it = _req.headers.begin();
-    for (; it != _req.headers.end(); ++it) {
-        std::string key = it->first;
-        std::string value = it->second;
-        if (key == "content-type" || key == "content-length") {
-            continue;
-        }
-    std::string env_key = "HTTP_";
-        for (size_t i = 0 ; i < key.length(); i++)
-        {
-            if (key[i] == '-')
-                env_key += '_';
-            else
-                env_key += std::toupper(key[i]);
-        }
-        env.push_back(env_key + "=" + value);
-    }
-    return env;
-}
-
-void CgiSession::parseCgiOutput() {
-    // TODO [oachbani]:
-    //   1. Find "\r\n\r\n" (or "\n\n") in _cgi_output -- separates CGI
-    //      headers from body.
-    //   2. Parse headers like an HTTP response:
-    //        Status: 302 Found    -> sets _response.status_code
-    //        Content-Type: ...    -> goes to _response.headers
-    //        Location: ...        -> implies 302 if no Status given
-    //   3. Default status is 200 if no Status header.
-    //   4. _response.body = bytes after the blank line.
-    //   5. If CGI output had no Content-Length, the EOF we already saw on
-    //      stdout marks end of body (subject IV.3).
 }
