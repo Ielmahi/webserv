@@ -52,10 +52,26 @@ private:
     FdRegistry                          _registry;
     std::vector<ListenSocket*>          _listeners;
     std::map<int, Connection*>          _connections;
+    ClientHandler                      _ClientHandler;
     int                                 _client_timeout;   // seconds
 
     EventLoop(const EventLoop&);
     EventLoop& operator=(const EventLoop&);
+};
+
+class ClientHandler : public IFdHandler
+{
+    public:
+    ClientHandler(EventLoop* loop);
+
+    void    onPollIn(int fd);
+    void    onPollOut(int fd);
+    void    onPollErr(int fd);
+
+    ~ClientHandler();
+
+    private:
+        EventLoop* _loop;
 };
 
 #endif // EVENT_LOOP_HPP

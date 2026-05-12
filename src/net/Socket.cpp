@@ -62,10 +62,10 @@ void ListenSocket::onPollIn(int fd) {
     //     c->last_activity = time(NULL);
     //     _loop->addConnection(c);
     struct sockaddr_in addr;
-    socklen_t len = sizeof(addr);
     while (true)
     {
-        int newFd = accept(fd, (sockaddr*)&addr, &len);
+        socklen_t len = sizeof(addr);
+        int newFd = accept(_fd, (sockaddr*)&addr, &len);
         if (newFd < 0)
             break;
         fcntl(newFd, F_SETFL, O_NONBLOCK);

@@ -17,7 +17,7 @@
 
 EventLoop::EventLoop(const Config& cfg)
     : _config(cfg), _registry(), _listeners(), _connections(),
-      _client_timeout(60) {
+      _client_timeout(60), _ClientHandler(this) {
     // TODO [ostouayr]: pick reasonable default timeout (60s is safe).
 }
 
@@ -51,6 +51,11 @@ void EventLoop::stop() {
     _registry.stop();
 }
 
+ClientHandler::ClientHandler(EventLoop* loop) : _loop(loop)
+{
+
+}
+
 void EventLoop::addConnection(Connection* c) {
     // TODO [ostouayr]:
     //   _connections[c->fd] = c;
@@ -63,7 +68,8 @@ void EventLoop::addConnection(Connection* c) {
     //        the Connection from _connections.
     //   Either works; pick one and stick to it. If A: rename header to make
     //   Connection inherit from IFdHandler.
-    (void)c;
+    _connections[c->fd] = c;
+    _registry.registerFd(c->fd, POLLIN, &_ClientHandler);
 }
 
 void EventLoop::removeConnection(int fd) {
