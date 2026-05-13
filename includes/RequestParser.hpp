@@ -14,6 +14,7 @@
 
 #include "Common.hpp"
 #include "Request.hpp"
+#include "ChunkedDecoder.hpp"
 
 class RequestParser {
 public:
@@ -46,6 +47,8 @@ private:
     Request         _req;
     std::string     _error_reason;
     std::size_t     _bytes_expected;     // remaining body bytes to read
+    std::string     _buffer;             // accumulator for line-oriented states
+    ChunkedDecoder  _chunked;            // used in ST_BODY_CHUNKED
 
     // [ilelmahi]: parse the request line; returns false on malformed
     bool parseRequestLine(const std::string& line);
