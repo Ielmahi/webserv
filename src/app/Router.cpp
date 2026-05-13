@@ -119,18 +119,23 @@ Response Router::handleGet(const Request &r, const LocationConfig &l,
     return buildError(403);
 }
 
-Response Router::handlePost(const Request &r, const LocationConfig &l,
+Response Router::handlePost(const Request &req, const LocationConfig &loc,
                             const std::string &fs_path)
 {
-    // TODO [oachbani]:
-    //   if l.upload_path is set AND request is multipart/form-data
-    //       -> handleUpload(r, l)
-    //   else (POST to a non-upload route is 405 in our subject scope)
-    //       -> 405
-    (void)r;
-    (void)l;
     (void)fs_path;
-    return buildError(405);
+
+    if (loc.upload_path.empty())
+    {
+        return buildError(403);
+    }
+
+    std::map<std::string, std::string>::const_iterator it = req.headers.find("content-type");
+    if (it != req.headers.end() && it->second.find("multipart/form-data") != std::string::npos)
+    {
+        return handleUpload(req, loc);
+    }
+
+    return buildError(400);
 }
 
 Response Router::handleDelete(const Request &r, const LocationConfig &l,
