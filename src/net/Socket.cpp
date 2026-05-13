@@ -35,6 +35,7 @@ ListenSocket::ListenSocket(const std::string& host, int port,
     bind(_fd, (struct sockaddr *)&addr, sizeof (addr));
     listen(_fd, 10);
     _loop->registry().registerFd(_fd, POLLIN, this);
+    (void) host;
 }
 
 ListenSocket::~ListenSocket() {
@@ -78,6 +79,7 @@ void ListenSocket::onPollIn(int fd) {
         c->last_activity = time(NULL);
         _loop->addConnection(c);
     }
+    (void)fd;
 }
 
 void ListenSocket::onPollOut(int /*fd*/) {

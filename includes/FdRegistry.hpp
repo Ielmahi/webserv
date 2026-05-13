@@ -11,6 +11,7 @@
 #define FD_REGISTRY_HPP
 
 #include "Common.hpp"
+#include <cerrno>
 #include <poll.h>
 
 // -----------------------------------------------------------------------------

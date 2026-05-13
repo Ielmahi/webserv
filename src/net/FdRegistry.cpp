@@ -136,9 +136,9 @@ void FdRegistry::run() {
                 int fd = snapshot[i].fd;
                std::map<int, IFdHandler*>::iterator it = _handlers.find(fd);
                if (it  ==  _handlers.end())
-                continue;
-                IFdHandler *handler = it->second;
-                handler->onPollIn(fd);
+                    continue;
+               IFdHandler *handler = it->second;
+               handler->onPollIn(fd);
             }
             if (snapshot[i].revents & POLLOUT)
             {

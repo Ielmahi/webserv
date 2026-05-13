@@ -18,8 +18,25 @@
 #include "stdexcept"
 #include "fcntl.h"
 #include <unistd.h>
+#include <algorithm>
 
 class ListenSocket;
+class EventLoop;
+
+class ClientHandler : public IFdHandler
+{
+    public:
+    ClientHandler(EventLoop* loop);
+
+    void    onPollIn(int fd);
+    void    onPollOut(int fd);
+    void    onPollErr(int fd);
+
+    ~ClientHandler(){}
+
+    private:
+        EventLoop* _loop;
+};
 
 class EventLoop {
 public:
@@ -44,6 +61,8 @@ public:
     //             unregisters fd, closes it, deletes the Connection
     void removeConnection(int fd);
 
+    Connection* getConnection(int fd);
+
     FdRegistry&           registry();
     const Config&         config() const;
 
@@ -59,19 +78,6 @@ private:
     EventLoop& operator=(const EventLoop&);
 };
 
-class ClientHandler : public IFdHandler
-{
-    public:
-    ClientHandler(EventLoop* loop);
 
-    void    onPollIn(int fd);
-    void    onPollOut(int fd);
-    void    onPollErr(int fd);
-
-    ~ClientHandler();
-
-    private:
-        EventLoop* _loop;
-};
 
 #endif // EVENT_LOOP_HPP
