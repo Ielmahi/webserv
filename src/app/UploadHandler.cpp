@@ -5,23 +5,90 @@
 
 #include "Handlers.hpp"
 #include "MultipartParser.hpp"
+#include <fstream>
+#include <iostream>
 
-Response handleUpload(const Request& req, const LocationConfig& loc) {
-    // TODO [oachbani]:
-    //   1. Read Content-Type header (req.getHeader("content-type")).
-    //   2. boundary = MultipartParser::extractBoundary(content_type);
-    //      if boundary empty -> 400.
-    //   3. vector<MultipartPart> parts;
-    //      if (!MultipartParser::parse(req.body, boundary, parts)) -> 400.
-    //   4. For each part where !part.filename.empty():
-    //        sanitize filename (strip path components, reject "..").
-    //        open/create loc.upload_path + "/" + sanitized_name.
-    //        write part.body to it. close.
-    //   5. Build a tiny HTML response listing what was uploaded.
-    //   6. Response.setStatus(201); set Content-Type: text/html.
-    //
-    //   IMPORTANT: subject says servers must remain stable -- handle
-    //   write() failures (disk full) gracefully and return 500, never crash.
-    (void)req; (void)loc;
-    return Response();
+Response handleUpload(const Request &req, const LocationConfig &loc)
+{
+    Response res;
+
+    std::map<std::string, std::string>::const_iterator it = req.headers.find("content-type");
+    if (it == req.headers.end())
+    {
+        res.setStatus(400);
+        return res;
+    }
+
+    std::string ctype = it->second;
+    size_t boundary_pos = ctype.find("boundary=");
+    if (boundary_pos == std::string::npos)
+    {
+        res.setStatus(400); // Bad Request (No boundary provided)
+        return res;
+    }
+
+    std::string boundary = ctype.substr(boundary_pos + 9);
+
+    std::vector<MultipartPart> parts;
+    if (!MultipartParser::parse(req.body, boundary, parts))
+    {
+        res.setStatus(400);
+        return res;
+    }
+
+    std::string html = "<html><head><title>Upload Status</title></head><body>";
+    html += "<h1>Upload Successful</h1><ul>";
+
+    std::string upload_dir = loc.upload_path;
+    if (!upload_dir.empty() && upload_dir[upload_dir.length() - 1] != '/')
+    {
+        upload_dir += "/";
+    }
+
+    for (size_t i = 0; i < parts.size(); ++i)
+    {
+        if (!parts[i].filename.empty())
+        {
+
+            std::string fname = parts[i].filename;
+            size_t slash_pos = fname.find_last_of("/\\");
+            if (slash_pos != std::string::npos)
+            {
+                fname = fname.substr(slash_pos + 1);
+            }
+            if (fname == "." || fname == "..")
+                continue;
+
+            std::string full_path = upload_dir + fname;
+
+            std::ofstream ofs(full_path.c_str(), std::ios::out | std::ios::binary);
+            if (!ofs.is_open())
+            {
+                res.setStatus(500);
+                return res;
+            }
+
+            if (!parts[i].body.empty())
+            {
+                ofs.write(&parts[i].body[0], parts[i].body.size());
+                if (ofs.bad())
+                {
+                    ofs.close();
+                    res.setStatus(500);
+                    return res;
+                }
+            }
+            ofs.close();
+
+            html += "<li>" + fname + "</li>";
+        }
+    }
+
+    html += "</ul></body></html>";
+
+    res.setStatus(201);
+    res.setHeader("Content-Type", "text/html");
+    res.setBodyFromString(html);
+
+    return res;
 }
