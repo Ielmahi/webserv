@@ -153,15 +153,18 @@ void CgiSession::onPollOut(int fd)
 }
 
 void CgiSession::onPollErr(int fd) {
-    // TODO [oachbani]: kill(); _finished = true; _response = 502 Bad Gateway.
     (void)fd;
+
+    if (_finished) 
+        return;
+    this->kill();
+    
+    _response.setStatus(502);
 }
 
 bool CgiSession::isTimedOut() const {
-    // TODO [oachbani]:
-    //   const int CGI_TIMEOUT = 10;   // seconds; tune later
-    //   return (time(NULL) - _started_at) > CGI_TIMEOUT;
-    return false;
+      const int CGI_TIMEOUT = 10;
+      return (std :: time(NULL) - _started_at) > CGI_TIMEOUT;
 }
 
 void CgiSession::kill() {

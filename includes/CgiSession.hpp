@@ -21,7 +21,7 @@
 #include <cctype>
 #include <sys/types.h>
 #include <ctime>
-#include <wait.h>
+#include <sys/wait.h>
 
 class EventLoop;
 
