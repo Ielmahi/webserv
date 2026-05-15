@@ -80,23 +80,13 @@ void ClientHandler::onPollIn(int fd)
     Connection* connection = _loop->getConnection(fd);
     connection->recv_buf.insert(connection->recv_buf.end(), buff, buff + n);
     connection->last_activity = time(NULL);
-    std::string response =
-    "HTTP/1.1 200 OK\r\n"
-    "Content-Length: 5\r\n"
-    "Content-Type: text/plain\r\n"
-    "\r\n"
-    "Hello";
 
-    connection->send_buf.insert(connection->send_buf.end(),
-                            response.begin(), response.end());
+    char end[] = "\r\n\r\n";
 
-    // char end[] = "\r\n\r\n";
-    // std::vector<char>::iterator it = std::search(
-    //     connection->recv_buf.begin(),
-    //      connection->recv_buf.end(),
-    //       end, end + 4);
-    // if (it == connection->recv_buf.end())
-    //     return ;
+    std::vector<char>::iterator it = std::search(connection->recv_buf.begin(),
+     connection->recv_buf.end(), end, end + 4);
+    if (it == connection->recv_buf.end())
+        return ;
     _loop->registry().setWritable(fd, true);
 }
 
@@ -116,6 +106,7 @@ void ClientHandler::onPollOut(int fd)
         _loop->removeConnection(fd);
         return;
     }
+    connection->last_activity = time(NULL);
     connection->send_buf.erase(connection->send_buf.begin(), connection->send_buf.begin() + n);
     if (connection->send_buf.empty())
     {
