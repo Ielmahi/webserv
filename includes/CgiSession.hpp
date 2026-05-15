@@ -16,6 +16,9 @@
 #include "Request.hpp"
 #include "Response.hpp"
 #include "FdRegistry.hpp"
+#include "EventLoop.hpp"
+#include <unistd.h>
+#include <cctype>
 #include <sys/types.h>
 #include <ctime>
 
