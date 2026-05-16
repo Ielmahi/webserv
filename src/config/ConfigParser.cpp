@@ -8,7 +8,8 @@
 #include "Config.hpp"
 #include <stdexcept>
 
-Config ConfigParser::parseFromFile(const std::string& path) {
+Config ConfigParser::parseFromFile(const std::string& path)
+{
     // TODO [ostouayr]: full parser. Recommended steps:
     //   1. Open `path` with std::ifstream. Throw on failure.
     //   2. Read entire file to a string. Strip "# ..." comments.
@@ -29,6 +30,44 @@ Config ConfigParser::parseFromFile(const std::string& path) {
     //   5. Validate: every server has at least listen, every location.path
     //      starts with "/", port in [1,65535], etc.
     //   6. Throw std::runtime_error("config: <line N>: <msg>") on any error.
-    (void)path;
-    throw std::runtime_error("ConfigParser::parseFromFile: not implemented");
+    ConfigParser(obj);
+    std::ifstream inputfile(path.c_str());
+    if (!inputfile.is_open())
+        throw std::runtime_error("Config Parser::parseFromfile: file is not open");
+    std::string newContent = obj.removeComments(inputfile);
+    std::vector<char *> contentSplit = obj.tokenizeContent(newContent);
+    std::cout << newContent;
+    // throw std::runtime_error("ConfigParser::parseFromFile: not implemented");
+    return Config();
+}
+
+std::vector<char *> ConfigParser::tokenizeContent(std::string newContent)
+{
+    std::vector<char *> contentSplit;
+
+    for (int i = 0; i < newContent.length(); i++)
+    {
+        std::string currentWord;
+        if (newContent[i] != ' ' && newContent[i] != '\t')
+            currentWord += newContent[i];
+        else
+        {
+            contentSplit.push_back();
+        }
+    }
+}
+
+std::string ConfigParser::removeComments(std::ifstream& inputfile)
+{
+    std::string newContent;
+    std::string line;
+    while(getline(inputfile, line))
+    {
+        int index = line.find('#');
+        if (line.empty() || !index)
+            continue;
+        newContent += line.substr(0, index);
+        newContent += '\n';
+    }
+    return (newContent);
 }

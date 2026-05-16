@@ -13,6 +13,9 @@
 #define CONFIG_HPP
 
 #include "Common.hpp"
+#include <iostream>
+#include <fstream>
+#include <sstream>
 
 // -----------------------------------------------------------------------------
 // LocationConfig  --  one "location <path> { ... }" block
@@ -66,6 +69,8 @@ class ConfigParser {
 public:
     // [ostouayr]: throws std::runtime_error on any parse/validation failure
     static Config parseFromFile(const std::string& path);
+    std::string  removeComments(std::ifstream& inputfile);
+    std::vector<char *> tokenizeContent(std::string newContent);
 };
 
 #endif // CONFIG_HPP
