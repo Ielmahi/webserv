@@ -16,6 +16,7 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <stdlib.h>
 
 // -----------------------------------------------------------------------------
 // LocationConfig  --  one "location <path> { ... }" block
@@ -42,6 +43,7 @@ struct LocationConfig {
 struct ServerConfig {
     std::string                          host;             // "127.0.0.1"
     int                                  port;             // 8080
+    std::string                          root;
     std::vector<std::string>             server_names;     // host header match
     std::size_t                          client_max_body_size;
     std::map<int, std::string>           error_pages;      // 404 -> "/404.html"
@@ -70,7 +72,8 @@ public:
     // [ostouayr]: throws std::runtime_error on any parse/validation failure
     static Config parseFromFile(const std::string& path);
     std::string  removeComments(std::ifstream& inputfile);
-    std::vector<char *> tokenizeContent(std::string newContent);
+    std::vector<std::string> tokenizeContent(std::string newContent);
+    bool expect(std::string content, std::string expected);
 };
 
 #endif // CONFIG_HPP
