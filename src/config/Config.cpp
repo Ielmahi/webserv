@@ -18,8 +18,9 @@ LocationConfig::LocationConfig()
 }
 
 bool LocationConfig::allowsMethod(const std::string& m) const {
-    // TODO [ostouayr]: linear scan of `methods` for `m`. Case-sensitive (HTTP methods are uppercase).
-    (void)m;
+    for (std::size_t i = 0; i < methods.size(); ++i)
+        if (methods[i] == m)
+            return true;
     return false;
 }
 
@@ -33,13 +34,21 @@ ServerConfig::ServerConfig()
 }
 
 const LocationConfig* ServerConfig::matchLocation(const std::string& uri) const {
-    // TODO [ostouayr]: longest-prefix-match semantics:
-    //   - iterate locations
-    //   - keep the candidate whose `path` is the longest prefix of `uri`
-    //     among matches
-    //   - "" means no match -> return NULL (Router will 404)
-    (void)uri;
-    return 0;
+    const LocationConfig* best = 0;
+    std::size_t best_len = 0;
+    for (std::size_t i = 0; i < locations.size(); ++i)
+    {
+        const std::string& p = locations[i].path;
+        if (p.empty()) continue;
+        if (uri.size() < p.size()) continue;
+        if (uri.compare(0, p.size(), p) != 0) continue;
+        if (best == 0 || p.size() > best_len)
+        {
+            best = &locations[i];
+            best_len = p.size();
+        }
+    }
+    return best;
 }
 
 // -----------------------------------------------------------------------------
