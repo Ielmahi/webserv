@@ -30,10 +30,11 @@ static Config makeDefaultConfig()
     srv.client_max_body_size = 10 * 1024 * 1024;
 
     LocationConfig loc;
-    loc.path      = "/";
-    loc.root      = "./www";
-    loc.index     = "index.html";
-    loc.autoindex = true;
+    loc.path        = "/";
+    loc.root        = "./www";
+    loc.index       = "index.html";
+    loc.autoindex   = true;
+    loc.upload_path = "./www/uploads";
     loc.methods.push_back("GET");
     loc.methods.push_back("POST");
     loc.methods.push_back("DELETE");
