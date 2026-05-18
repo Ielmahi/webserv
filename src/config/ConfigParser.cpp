@@ -21,18 +21,14 @@ Config ConfigParser::parseFromFile(const std::string& path)
     while (i < contentSplit.size())
     {
         ServerConfig serverConfig;
-
         expect(contentSplit[i], "server");
         i++;
-
         expect(contentSplit[i], "{");
         i++;
-
         while (i < contentSplit.size() && contentSplit[i] != "}")
         {
             if (i + 2 >= contentSplit.size())
                 throw std::runtime_error("config: incomplete directive");
-
             if (contentSplit[i] == "listen")
             {
                 if (!is_number(contentSplit[i + 1].c_str()))
@@ -43,13 +39,13 @@ Config ConfigParser::parseFromFile(const std::string& path)
             }
             else if (contentSplit[i] == "root")
             {
-                serverConfig.locationcfg.root = contentSplit[i + 1];
+                serverConfig.root = contentSplit[i + 1];
                 expect(contentSplit[i + 2], ";");
                 i += 3;
             }
             else if (contentSplit[i] == "index")
             {
-                serverConfig.locationcfg.index = contentSplit[i + 1];
+                serverConfig.intdex = contentSplit[i + 1];
                 expect(contentSplit[i + 2], ";");
                 i += 3;
             }
@@ -72,21 +68,91 @@ Config ConfigParser::parseFromFile(const std::string& path)
                 expect(contentSplit[i + 3], ";");
                 i += 4;
             }
+            else if (contentSplit[i] == "location")
+            {
+                LocationConfig location;
+                location.path = contentSplit[i + 1];
+                if (location.path.empty() || location.path[0] != '/')
+                    throw std::runtime_error("config: location path must start with /");
+                expect(contentSplit[i + 2], "{");
+                i += 3;
+                while (i < contentSplit.size() &&  contentSplit[i] != "}")
+                {
+                    if (contentSplit[i] == "root")
+                    {
+                        location.root = contentSplit[i + 1];
+                        expect(contentSplit[i + 2], ";");
+                        i += 3;
+                    }
+                    else if (contentSplit[i] == "index")
+                    {
+                        location.index = contentSplit[i + 1];
+                        expect(contentSplit[i + 2], ";");
+                        i += 3;
+                    }
+                    else if (contentSplit[i] == "methods")
+                    {
+                        i++;
+
+                        if (i >= contentSplit.size() || contentSplit[i] == ";")
+                            throw std::runtime_error("config: methods cannot be empty");
+
+                        while (i < contentSplit.size() && contentSplit[i] != ";")
+                        {
+                            if (contentSplit[i] != "GET"
+                                && contentSplit[i] != "POST"
+                                && contentSplit[i] != "DELETE")
+                                throw std::runtime_error("config: invalid method");
+
+                            location.methods.push_back(contentSplit[i]);
+                            i++;
+                        }
+
+                        if (i == contentSplit.size())
+                            throw std::runtime_error("config: missing ; after methods");
+
+                        expect(contentSplit[i], ";");
+                        i++;
+                    }
+                    else if (contentSplit[i] == "autoindex")
+                    {
+                        if (contentSplit[i + 1] == "on")
+                            location.autoindex = true;
+                        else if (contentSplit[i + 1] == "off")
+                            location.autoindex = false;
+                        else
+                            throw std::runtime_error("config: unknown directive");
+                    }
+                    else
+                        throw std::runtime_error("config: unknown directive");
+                }
+                if (i == contentSplit.size())
+                    throw std::runtime_error("config: missing }");
+                expect(contentSplit[i], "}");
+                i++;
+                serverConfig.locations.push_back(location);
+            }
+            else if (contentSplit[i] == "autoindex")
+            {
+              if (contentSplit[i + 1] == "on")
+                    serverConfig.autoindex = true;
+             else if (contentSplit[i + 1] == "off")
+                    serverConfig.autoindex = false;
             else
                 throw std::runtime_error("config: unknown directive");
-        }
 
+            }
+            else
+              throw std::runtime_error("config: unknown directive");
+        }
         if (i == contentSplit.size())
             throw std::runtime_error("config: missing }");
-
         expect(contentSplit[i], "}");
         if (serverConfig.port <=  0 || serverConfig.port > 65535)
             throw std::runtime_error("config: invalid port");
         i++;
-
         cfg.servers.push_back(serverConfig);
     }
-
     return cfg;
 }
 

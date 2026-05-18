@@ -35,9 +35,11 @@ struct LocationConfig {
 // ServerConfig  --  one "server { ... }" block
 // -----------------------------------------------------------------------------
 struct ServerConfig {
-    LocationConfig                      locationcfg;
     std::string                          host;             // "127.0.0.1"
     int                                  port;             // 8080
+    std::string                          root;
+    std::string                          intdex;
+    bool                                 autoindex;
     std::vector<std::string>             server_names;     // host header match
     std::size_t                          client_max_body_size;
     std::map<int, std::string>           error_pages;      // 404 -> "/404.html"
