@@ -10,68 +10,98 @@
 
 Config ConfigParser::parseFromFile(const std::string& path)
 {
-    // TODO [ostouayr]: full parser. Recommended steps:
-    //   1. Open `path` with std::ifstream. Throw on failure.
-    //   2. Read entire file to a string. Strip "# ..." comments.
-    //   3. Tokenize into (token, line_no) pairs (split on whitespace,
-    //      treat '{' '}' ';' as separate tokens).
-    //   4. Recursive-descent:
-    //        parseFile()  -> repeats parseServerBlock()
-    //        parseServerBlock()  expects "server" "{" ... "}"
-    //          inside: directives like "listen 127.0.0.1:8080;"
-    //                  "server_name foo.com bar.com;"
-    //                  "client_max_body_size 1m;"
-    //                  "error_page 404 /404.html;"
-    //                  parseLocationBlock() on "location <path> {"
-    //        parseLocationBlock()  fills a LocationConfig
-    //          directives: "root ...;", "index ...;", "autoindex on|off;"
-    //                       "methods GET POST DELETE;", "return 301 ...;"
-    //                       "upload_path ...;", "cgi .php /usr/bin/php-cgi;"
-    //   5. Validate: every server has at least listen, every location.path
-    //      starts with "/", port in [1,65535], etc.
-    //   6. Throw std::runtime_error("config: <line N>: <msg>") on any error.
-    ConfigParser obj;
-    ServerConfig serverConfig;
     std::ifstream inputfile(path.c_str());
     if (!inputfile.is_open())
         throw std::runtime_error("Config Parser::parseFromfile: file is not open");
-    std::string newContent = obj.removeComments(inputfile);
-    std::vector<std::string> contentSplit = obj.tokenizeContent(newContent);
+    std::string newContent = removeComments(inputfile);
+    std::vector<std::string> contentSplit = tokenizeContent(newContent);
     size_t i = 0;
-    obj.expect(contentSplit[i], "server");
-    i++;
-    obj.expect(contentSplit[i], "{");
-    i++;
-    while (i < contentSplit.size() && contentSplit[i] != "}")
+    Config cfg;
+
+    while (i < contentSplit.size())
     {
-        if (i + 2 >= contentSplit.size())
-            throw std::runtime_error("Config: incomplete directive");
-        if (contentSplit[i] ==  "listen")
+        ServerConfig serverConfig;
+
+        expect(contentSplit[i], "server");
+        i++;
+
+        expect(contentSplit[i], "{");
+        i++;
+
+        while (i < contentSplit.size() && contentSplit[i] != "}")
         {
-            serverConfig.port = atoi(contentSplit[i + 1].c_str());
-            if (obj.expect(contentSplit[i + 2], ";"))
+            if (i + 2 >= contentSplit.size())
+                throw std::runtime_error("config: incomplete directive");
+
+            if (contentSplit[i] == "listen")
+            {
+                if (!is_number(contentSplit[i + 1].c_str()))
+                     throw std::runtime_error("config: invalid port");
+                serverConfig.port = atoi(contentSplit[i + 1].c_str());
+                expect(contentSplit[i + 2], ";");
                 i += 3;
+            }
+            else if (contentSplit[i] == "root")
+            {
+                serverConfig.locationcfg.root = contentSplit[i + 1];
+                expect(contentSplit[i + 2], ";");
+                i += 3;
+            }
+            else if (contentSplit[i] == "index")
+            {
+                serverConfig.locationcfg.index = contentSplit[i + 1];
+                expect(contentSplit[i + 2], ";");
+                i += 3;
+            }
+            else if (contentSplit[i] == "client_max_body_size")
+            {
+                if (!is_number(contentSplit[i + 1].c_str()))
+                    throw std::runtime_error("config: client max body size must be a number");
+                serverConfig.client_max_body_size = atoi(contentSplit[i + 1].c_str());
+                expect(contentSplit[i + 2], ";");
+                i += 3;
+            }
+            else if (contentSplit[i] == "error_page")
+            {
+                if (!is_number(contentSplit[i + 1].c_str()))
+                    throw std::runtime_error("config: statuc code should be number");
+                int number = atoi(contentSplit[i + 1].c_str());
+                if (number < 400 || number > 599)
+                    throw std::runtime_error("config: invalid status code");
+                serverConfig.error_pages[number] = contentSplit[i + 2];
+                expect(contentSplit[i + 3], ";");
+                i += 4;
+            }
+            else
+                throw std::runtime_error("config: unknown directive");
         }
-        else if (contentSplit[i] == "root")
-        {
-            serverConfig.root= contentSplit[i + 1];
-            if (obj.expect(contentSplit[i + 2], ";"))
-            i += 3;
-        }
-        else
-            throw std::runtime_error("Config: incomplete directive");
+
+        if (i == contentSplit.size())
+            throw std::runtime_error("config: missing }");
+
+        expect(contentSplit[i], "}");
+        if (serverConfig.port <=  0 || serverConfig.port > 65535)
+            throw std::runtime_error("config: invalid port");
+        i++;
+
+        cfg.servers.push_back(serverConfig);
     }
-    if (i == contentSplit.size())
-            throw std::runtime_error("Config: incomplete directive");
-        Config cfg;
-    cfg.servers.push_back(serverConfig);
+
     return cfg;
+}
+
+bool ConfigParser::is_number(std::string string)
+{
+    for (int i = 0; string[i]; i++)
+        if (!isdigit(string[i]))
+            return (false);
+    return (true);
 }
 
 bool ConfigParser::expect(std::string content, std::string expected)
 {
     if (content != expected)
-        throw std::runtime_error("error");
+        throw std::runtime_error("config: missing " + expected);
     return (true);
 }
 
