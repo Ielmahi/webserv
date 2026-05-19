@@ -93,7 +93,6 @@ Config ConfigParser::parseFromFile(const std::string& path)
                     else if (contentSplit[i] == "methods")
                     {
                         i++;
-
                         if (i >= contentSplit.size() || contentSplit[i] == ";")
                             throw std::runtime_error("config: methods cannot be empty");
 
@@ -107,7 +106,6 @@ Config ConfigParser::parseFromFile(const std::string& path)
                             location.methods.push_back(contentSplit[i]);
                             i++;
                         }
-
                         if (i == contentSplit.size())
                             throw std::runtime_error("config: missing ; after methods");
 
@@ -116,30 +114,73 @@ Config ConfigParser::parseFromFile(const std::string& path)
                     }
                     else if (contentSplit[i] == "autoindex")
                     {
-                        if (contentSplit[i + 1] == "on")
-                            location.autoindex = true;
-                        else if (contentSplit[i + 1] == "off")
-                            location.autoindex = false;
+                        i++;
+                        if (contentSplit[i] == "on")
+                        location.autoindex = true;
+                        else if (contentSplit[i] == "off")
+                        location.autoindex = false;
                         else
-                            throw std::runtime_error("config: unknown directive");
+                        throw std::runtime_error("config: unknown directive");
+                        expect(contentSplit[i + 1], ";");
+                        i += 2;
+                    }
+                    else if (contentSplit[i] == "cgi")
+                    {
+                        i++;
+                        if (i >= contentSplit.size() || contentSplit[i] == ";")
+                            throw std::runtime_error("config: cgi cannot be empty");
+                        if (contentSplit[i][0] != '.')
+                            throw std::runtime_error("config: cgi extension must start with .");
+                        if (i + 1 >= contentSplit.size() || contentSplit[i + 1] == ";")
+                            throw std::runtime_error("config: cgi icomplete");
+                        location.cgi[contentSplit[i]] = contentSplit[i + 1];
+                        i += 2;
+                        expect(contentSplit[i], ";");
+                        i++;
+                    }
+                    else if (contentSplit[i] == "upload_path")
+                    {
+                        i++;
+                        if (i >= contentSplit.size() || contentSplit[i] == ";")
+                            throw std::runtime_error("config: upload_path cannot be empty");
+                        location.upload_path = contentSplit[i];
+                        i++;
+                        expect(contentSplit[i], ";");
+                        i++;
+                    }
+                    else if (contentSplit[i] == "return")
+                    {
+                        i++;
+                        if (i >= contentSplit.size() || contentSplit[i] == ";")
+                            throw std::runtime_error("config: upload_path cannot be empty");
+                        if (!is_number(contentSplit[i]))
+                            throw std::runtime_error("config: redirect status code must be a number");
+                        i++;
+                        location.redirect = contentSplit[i];
+                        i++;
+                        expect(contentSplit[i], ";");
+                        i++;
+
                     }
                     else
                         throw std::runtime_error("config: unknown directive");
                 }
-                if (i == contentSplit.size())
-                    throw std::runtime_error("config: missing }");
-                expect(contentSplit[i], "}");
-                i++;
-                serverConfig.locations.push_back(location);
-            }
+                        if (i == contentSplit.size())
+                            throw std::runtime_error("config: missing }");
+                        expect(contentSplit[i], "}");
+                        i++;
+                        serverConfig.locations.push_back(location);
+                    }
             else if (contentSplit[i] == "autoindex")
             {
-              if (contentSplit[i + 1] == "on")
+                if (contentSplit[i + 1] == "on")
                     serverConfig.autoindex = true;
-             else if (contentSplit[i + 1] == "off")
+                else if (contentSplit[i + 1] == "off")
                     serverConfig.autoindex = false;
-            else
-                throw std::runtime_error("config: unknown directive");
+                else
+                    throw std::runtime_error("config: unknown directive");
+                expect(contentSplit[i + 2], ";");
+                i += 3;
 
             }
             else

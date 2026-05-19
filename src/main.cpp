@@ -21,47 +21,32 @@ static void handleSignal(int /*sig*/)
 
 // Default Config used until ConfigParser::parseFromFile() is finished.
 // One server on 0.0.0.0:8080, one "/" location rooted at ./www.
-static Config makeDefaultConfig()
-{
-    Config cfg;
-    ServerConfig srv;
-    srv.host                 = "0.0.0.0";
-    srv.port                 = 8089;
-    srv.client_max_body_size = 10 * 1024 * 1024;
 
-    LocationConfig loc;
-    loc.path        = "/";
-    loc.root        = "./www";
-    loc.index       = "index.html";
-    loc.autoindex   = true;
-    loc.upload_path = "./www/uploads";
-    loc.methods.push_back("GET");
-    loc.methods.push_back("POST");
-    loc.methods.push_back("DELETE");
-    srv.locations.push_back(loc);
-
-    cfg.servers.push_back(srv);
-    return cfg;
-}
 
 int main(int argc, char** argv)
 {
-    (void)argc;
-    (void)argv;
-
+    if (argc != 2)
+    {
+        std::cerr << "Invalid Arguments" << std::endl;
+        return (1);
+    }
     std::signal(SIGPIPE, SIG_IGN);
 
-    Config cfg = makeDefaultConfig();
-    EventLoop loop(cfg);
-    g_loop = &loop;
+    try
+    {
+        std::string path = argv[1];
+        Config cfg = ConfigParser::parseFromFile(path);
+        EventLoop loop(cfg);
+        g_loop = &loop;
 
-    std::signal(SIGINT,  handleSignal);
-    std::signal(SIGTERM, handleSignal);
+        std::signal(SIGINT,  handleSignal);
+        std::signal(SIGTERM, handleSignal);
 
-    try {
         loop.setup();
         loop.run();
-    } catch (const std::exception& e) {
+
+    }
+    catch (const std::exception& e) {
         std::cerr << "webserv: " << e.what() << std::endl;
         return 1;
     }
