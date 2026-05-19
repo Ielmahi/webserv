@@ -19,6 +19,10 @@ static void handleSignal(int /*sig*/)
         g_loop->stop();
 }
 
+// Default Config used until ConfigParser::parseFromFile() is finished.
+// One server on 0.0.0.0:8080, one "/" location rooted at ./www.
+
+
 int main(int argc, char** argv)
 {
     if (argc != 2)
@@ -26,21 +30,23 @@ int main(int argc, char** argv)
         std::cerr << "Usage: " << argv[0] << " <config_file>" << std::endl;
         return 1;
     }
-
     std::signal(SIGPIPE, SIG_IGN);
-    std::signal(SIGINT,  handleSignal);
-    std::signal(SIGTERM, handleSignal);
 
     try
     {
-        Config cfg = ConfigParser::parseFromFile(argv[1]);
+        std::string path = argv[1];
+        Config cfg = ConfigParser::parseFromFile(path);
         EventLoop loop(cfg);
         g_loop = &loop;
+
+        std::signal(SIGINT,  handleSignal);
+        std::signal(SIGTERM, handleSignal);
+
         loop.setup();
         loop.run();
+
     }
-    catch (const std::exception& e)
-    {
+    catch (const std::exception& e) {
         std::cerr << "webserv: " << e.what() << std::endl;
         return 1;
     }
