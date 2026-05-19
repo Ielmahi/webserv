@@ -121,7 +121,9 @@ Config ConfigParser::parseFromFile(const std::string& path)
                         else if (contentSplit[i + 1] == "off")
                             location.autoindex = false;
                         else
-                            throw std::runtime_error("config: unknown directive");
+                            throw std::runtime_error("config: invalid autoindex value");
+                        expect(contentSplit[i + 2], ";");
+                        i += 3;
                     }
                     else
                         throw std::runtime_error("config: unknown directive");
@@ -134,13 +136,14 @@ Config ConfigParser::parseFromFile(const std::string& path)
             }
             else if (contentSplit[i] == "autoindex")
             {
-              if (contentSplit[i + 1] == "on")
+                if (contentSplit[i + 1] == "on")
                     serverConfig.autoindex = true;
-             else if (contentSplit[i + 1] == "off")
+                else if (contentSplit[i + 1] == "off")
                     serverConfig.autoindex = false;
-            else
-                throw std::runtime_error("config: unknown directive");
-
+                else
+                    throw std::runtime_error("config: invalid autoindex value");
+                expect(contentSplit[i + 2], ";");
+                i += 3;
             }
             else
               throw std::runtime_error("config: unknown directive");

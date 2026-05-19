@@ -19,48 +19,28 @@ static void handleSignal(int /*sig*/)
         g_loop->stop();
 }
 
-int main(int argc, char** argv) {
-    // TODO [ostouayr]:
-    //   1. Validate argc (1 or 2 args). Default config path if no arg.
-    //   2. Config cfg = ConfigParser::parseFromFile(path);
-    //   3. Install signal handlers: SIGINT, SIGTERM (graceful), SIGPIPE (ignore).
-    //   4. EventLoop loop(cfg); loop.setup(); g_loop = &loop; loop.run();
-    //   5. Wrap in try/catch so we never crash on std::exception.
+int main(int argc, char** argv)
+{
     if (argc != 2)
     {
-        std::cerr << "Invalid Arguments" << std::endl;
-        return (1);
+        std::cerr << "Usage: " << argv[0] << " <config_file>" << std::endl;
+        return 1;
     }
-    try
-    {
-        std::string path = argv[1];
-        Config cfg = ConfigParser::parseFromFile(path);
-        EventLoop loop(cfg);
-        loop.setup();
-        loop.run();
-    }
-    catch(const std::exception& e)
-    {
-        std::cerr << e.what() << '\n';
-    }
-
-
-    (void)argc;
-    (void)argv;
 
     std::signal(SIGPIPE, SIG_IGN);
-
-    Config cfg = makeDefaultConfig();
-    EventLoop loop(cfg);
-    g_loop = &loop;
-
     std::signal(SIGINT,  handleSignal);
     std::signal(SIGTERM, handleSignal);
 
-    try {
+    try
+    {
+        Config cfg = ConfigParser::parseFromFile(argv[1]);
+        EventLoop loop(cfg);
+        g_loop = &loop;
         loop.setup();
         loop.run();
-    } catch (const std::exception& e) {
+    }
+    catch (const std::exception& e)
+    {
         std::cerr << "webserv: " << e.what() << std::endl;
         return 1;
     }
