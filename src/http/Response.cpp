@@ -16,15 +16,18 @@ void Response::reset() {
     body.clear();
 }
 
-void Response::setStatus(int code) {
+void Response::setStatus(int code)
+{
     status_code = code;
     status_message = ErrorPages::messageFor(code);
 }
 
-void Response::setHeader(const std::string& k, const std::string& v) {
+void Response::setHeader(const std::string& k, const std::string& v)
+{
     headers[k] = v;
 }
 
-void Response::setBodyFromString(const std::string& s) {
+void Response::setBodyFromString(const std::string& s)
+{
     body.assign(s.begin(), s.end());
 }

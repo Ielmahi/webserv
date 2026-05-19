@@ -15,7 +15,8 @@ RequestParser::RequestParser()
 
 RequestParser::~RequestParser() {}
 
-ParseResult RequestParser::feedBytes(const char* buf, std::size_t n) {
+ParseResult RequestParser::feedBytes(const char* buf, std::size_t n)
+{
     if (_state == ST_ERROR)    return PARSE_ERROR;
     if (_state == ST_DONE)     return PARSE_COMPLETE;
 
@@ -23,23 +24,26 @@ ParseResult RequestParser::feedBytes(const char* buf, std::size_t n) {
         _buffer.append(buf, n);
 
     bool progress = true;
-    while (progress) {
+    while (progress)
+    {
         progress = false;
-
-        if (_state == ST_REQUEST_LINE) {
+        if (_state == ST_REQUEST_LINE)
+        {
             std::size_t pos = _buffer.find("\r\n");
             if (pos == std::string::npos)
                 break;
             std::string line = _buffer.substr(0, pos);
             _buffer.erase(0, pos + 2);
-            if (!parseRequestLine(line)) {
+            if (!parseRequestLine(line))
+            {
                 _state = ST_ERROR;
                 return PARSE_ERROR;
             }
             _state = ST_HEADERS;
             progress = true;
         }
-        else if (_state == ST_HEADERS) {
+        else if (_state == ST_HEADERS)
+        {
             std::size_t pos = _buffer.find("\r\n");
             if (pos == std::string::npos)
                 break;
@@ -57,17 +61,21 @@ ParseResult RequestParser::feedBytes(const char* buf, std::size_t n) {
                             std::tolower(static_cast<unsigned char>(te_lower[i])));
                     is_chunked = (te_lower == "chunked");
                 }
-                if (is_chunked) {
+                if (is_chunked)
+                {
                     _state = ST_BODY_CHUNKED;
                     progress = true;
                 }
-                else if (!cl.empty()) {
+                else if (!cl.empty())
+                {
                     long val = std::atol(cl.c_str());
-                    if (val < 0) {
+                    if (val < 0)
+                    {
                         fail("400 Bad Request: negative Content-Length");
                         return PARSE_ERROR;
                     }
-                    if (val == 0) {
+                    if (val == 0)
+                    {
                         _state = ST_DONE;
                         return PARSE_COMPLETE;
                     }
@@ -75,20 +83,24 @@ ParseResult RequestParser::feedBytes(const char* buf, std::size_t n) {
                     _state = ST_BODY_CONTENT_LENGTH;
                     progress = true;
                 }
-                else {
+                else
+                {
                     _state = ST_DONE;
                     return PARSE_COMPLETE;
                 }
             }
-            else {
-                if (!parseHeaderLine(line)) {
+            else
+            {
+                if (!parseHeaderLine(line))
+                {
                     _state = ST_ERROR;
                     return PARSE_ERROR;
                 }
                 progress = true;
             }
         }
-        else if (_state == ST_BODY_CONTENT_LENGTH) {
+        else if (_state == ST_BODY_CONTENT_LENGTH)
+        {
             if (_buffer.empty())
                 break;
             std::size_t avail = _buffer.size();
@@ -98,23 +110,27 @@ ParseResult RequestParser::feedBytes(const char* buf, std::size_t n) {
                              _buffer.begin() + take);
             _buffer.erase(0, take);
             _bytes_expected -= take;
-            if (_bytes_expected == 0) {
+            if (_bytes_expected == 0)
+            {
                 _state = ST_DONE;
                 return PARSE_COMPLETE;
             }
             progress = true;
         }
-        else if (_state == ST_BODY_CHUNKED) {
+        else if (_state == ST_BODY_CHUNKED)
+        {
             if (_buffer.empty())
                 break;
             ChunkedDecoder::Status s = _chunked.feed(
                 _buffer.data(), _buffer.size(), _req.body);
             _buffer.clear();
-            if (s == ChunkedDecoder::CHUNK_DONE) {
+            if (s == ChunkedDecoder::CHUNK_DONE)
+            {
                 _state = ST_DONE;
                 return PARSE_COMPLETE;
             }
-            if (s == ChunkedDecoder::CHUNK_ERROR) {
+            if (s == ChunkedDecoder::CHUNK_ERROR)
+            {
                 fail("400 Bad Request: malformed chunked encoding");
                 return PARSE_ERROR;
             }
@@ -128,7 +144,8 @@ ParseResult RequestParser::feedBytes(const char* buf, std::size_t n) {
 const Request&     RequestParser::getRequest()  const { return _req; }
 const std::string& RequestParser::errorReason() const { return _error_reason; }
 
-void RequestParser::reset() {
+void RequestParser::reset()
+{
     _state = ST_REQUEST_LINE;
     _req.reset();
     _error_reason.clear();
@@ -137,18 +154,22 @@ void RequestParser::reset() {
     _chunked.reset();
 }
 
-bool RequestParser::parseRequestLine(const std::string& line) {
+bool RequestParser::parseRequestLine(const std::string& line)
+{
     std::size_t sp1 = line.find(' ');
-    if (sp1 == std::string::npos) {
+    if (sp1 == std::string::npos)
+    {
         _error_reason = "400 Bad Request: missing space in request line";
         return false;
     }
     std::size_t sp2 = line.find(' ', sp1 + 1);
-    if (sp2 == std::string::npos) {
+    if (sp2 == std::string::npos)
+    {
         _error_reason = "400 Bad Request: missing second space in request line";
         return false;
     }
-    if (line.find(' ', sp2 + 1) != std::string::npos) {
+    if (line.find(' ', sp2 + 1) != std::string::npos)
+    {
         _error_reason = "400 Bad Request: extra spaces in request line";
         return false;
     }
@@ -157,7 +178,8 @@ bool RequestParser::parseRequestLine(const std::string& line) {
     std::string uri     = line.substr(sp1 + 1, sp2 - sp1 - 1);
     std::string version = line.substr(sp2 + 1);
 
-    if (method.empty() || uri.empty() || version.empty()) {
+    if (method.empty() || uri.empty() || version.empty())
+    {
         _error_reason = "400 Bad Request: empty token in request line";
         return false;
     }
@@ -173,12 +195,14 @@ bool RequestParser::parseRequestLine(const std::string& line) {
     }
     _req.method_str = method;
 
-    if (uri[0] != '/') {
+    if (uri[0] != '/')
+    {
         _error_reason = "400 Bad Request: URI must start with '/'";
         return false;
     }
 
-    if (version != "HTTP/1.0" && version != "HTTP/1.1") {
+    if (version != "HTTP/1.0" && version != "HTTP/1.1")
+    {
         _error_reason = "505 HTTP Version Not Supported: " + version;
         return false;
     }
@@ -198,18 +222,22 @@ bool RequestParser::parseRequestLine(const std::string& line) {
     return true;
 }
 
-bool RequestParser::parseHeaderLine(const std::string& line) {
+bool RequestParser::parseHeaderLine(const std::string& line)
+{
     std::size_t colon = line.find(':');
-    if (colon == std::string::npos) {
+    if (colon == std::string::npos)
+    {
         _error_reason = "400 Bad Request: header line missing colon";
         return false;
     }
-    if (colon == 0) {
+    if (colon == 0)
+    {
         _error_reason = "400 Bad Request: empty header name";
         return false;
     }
     char prev = line[colon - 1];
-    if (prev == ' ' || prev == '\t') {
+    if (prev == ' ' || prev == '\t')
+    {
         _error_reason = "400 Bad Request: whitespace before ':' in header";
         return false;
     }
@@ -218,9 +246,10 @@ bool RequestParser::parseHeaderLine(const std::string& line) {
     std::string value = line.substr(colon + 1);
 
     std::size_t v_start = value.find_first_not_of(" \t");
-    if (v_start == std::string::npos) {
+    if (v_start == std::string::npos)
         value.clear();
-    } else {
+    else
+    {
         std::size_t v_end = value.find_last_not_of(" \t");
         value = value.substr(v_start, v_end - v_start + 1);
     }
@@ -233,7 +262,8 @@ bool RequestParser::parseHeaderLine(const std::string& line) {
     return true;
 }
 
-void RequestParser::fail(const std::string& reason) {
+void RequestParser::fail(const std::string& reason)
+{
     _state = ST_ERROR;
     _error_reason = reason;
 }
