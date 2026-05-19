@@ -19,33 +19,32 @@ static void handleSignal(int /*sig*/)
         g_loop->stop();
 }
 
-// Default Config used until ConfigParser::parseFromFile() is finished.
-// One server on 0.0.0.0:8080, one "/" location rooted at ./www.
-static Config makeDefaultConfig()
-{
-    Config cfg;
-    ServerConfig srv;
-    srv.host                 = "0.0.0.0";
-    srv.port                 = 8089;
-    srv.client_max_body_size = 10 * 1024 * 1024;
+int main(int argc, char** argv) {
+    // TODO [ostouayr]:
+    //   1. Validate argc (1 or 2 args). Default config path if no arg.
+    //   2. Config cfg = ConfigParser::parseFromFile(path);
+    //   3. Install signal handlers: SIGINT, SIGTERM (graceful), SIGPIPE (ignore).
+    //   4. EventLoop loop(cfg); loop.setup(); g_loop = &loop; loop.run();
+    //   5. Wrap in try/catch so we never crash on std::exception.
+    if (argc != 2)
+    {
+        std::cerr << "Invalid Arguments" << std::endl;
+        return (1);
+    }
+    try
+    {
+        std::string path = argv[1];
+        Config cfg = ConfigParser::parseFromFile(path);
+        EventLoop loop(cfg);
+        loop.setup();
+        loop.run();
+    }
+    catch(const std::exception& e)
+    {
+        std::cerr << e.what() << '\n';
+    }
 
-    LocationConfig loc;
-    loc.path        = "/";
-    loc.root        = "./www";
-    loc.index       = "index.html";
-    loc.autoindex   = true;
-    loc.upload_path = "./www/uploads";
-    loc.methods.push_back("GET");
-    loc.methods.push_back("POST");
-    loc.methods.push_back("DELETE");
-    srv.locations.push_back(loc);
 
-    cfg.servers.push_back(srv);
-    return cfg;
-}
-
-int main(int argc, char** argv)
-{
     (void)argc;
     (void)argv;
 
