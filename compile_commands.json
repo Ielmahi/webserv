@@ -1,0 +1,393 @@
+[
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/main.o",
+      "src/main.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/main.cpp",
+    "output": "/home/ilelmahi/webserv/src/main.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/config/Config.o",
+      "src/config/Config.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/config/Config.cpp",
+    "output": "/home/ilelmahi/webserv/src/config/Config.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/config/ConfigParser.o",
+      "src/config/ConfigParser.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/config/ConfigParser.cpp",
+    "output": "/home/ilelmahi/webserv/src/config/ConfigParser.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/net/FdRegistry.o",
+      "src/net/FdRegistry.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/net/FdRegistry.cpp",
+    "output": "/home/ilelmahi/webserv/src/net/FdRegistry.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/net/Socket.o",
+      "src/net/Socket.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/net/Socket.cpp",
+    "output": "/home/ilelmahi/webserv/src/net/Socket.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/net/Connection.o",
+      "src/net/Connection.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/net/Connection.cpp",
+    "output": "/home/ilelmahi/webserv/src/net/Connection.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/net/EventLoop.o",
+      "src/net/EventLoop.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/net/EventLoop.cpp",
+    "output": "/home/ilelmahi/webserv/src/net/EventLoop.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/http/Request.o",
+      "src/http/Request.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/http/Request.cpp",
+    "output": "/home/ilelmahi/webserv/src/http/Request.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/http/Response.o",
+      "src/http/Response.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/http/Response.cpp",
+    "output": "/home/ilelmahi/webserv/src/http/Response.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/http/RequestParser.o",
+      "src/http/RequestParser.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/http/RequestParser.cpp",
+    "output": "/home/ilelmahi/webserv/src/http/RequestParser.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/http/ResponseSerializer.o",
+      "src/http/ResponseSerializer.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/http/ResponseSerializer.cpp",
+    "output": "/home/ilelmahi/webserv/src/http/ResponseSerializer.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/http/MimeTypes.o",
+      "src/http/MimeTypes.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/http/MimeTypes.cpp",
+    "output": "/home/ilelmahi/webserv/src/http/MimeTypes.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/http/ErrorPages.o",
+      "src/http/ErrorPages.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/http/ErrorPages.cpp",
+    "output": "/home/ilelmahi/webserv/src/http/ErrorPages.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/http/ChunkedDecoder.o",
+      "src/http/ChunkedDecoder.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/http/ChunkedDecoder.cpp",
+    "output": "/home/ilelmahi/webserv/src/http/ChunkedDecoder.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/http/MultipartParser.o",
+      "src/http/MultipartParser.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/http/MultipartParser.cpp",
+    "output": "/home/ilelmahi/webserv/src/http/MultipartParser.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/app/Router.o",
+      "src/app/Router.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/app/Router.cpp",
+    "output": "/home/ilelmahi/webserv/src/app/Router.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/app/StaticHandler.o",
+      "src/app/StaticHandler.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/app/StaticHandler.cpp",
+    "output": "/home/ilelmahi/webserv/src/app/StaticHandler.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/app/UploadHandler.o",
+      "src/app/UploadHandler.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/app/UploadHandler.cpp",
+    "output": "/home/ilelmahi/webserv/src/app/UploadHandler.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/app/DeleteHandler.o",
+      "src/app/DeleteHandler.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/app/DeleteHandler.cpp",
+    "output": "/home/ilelmahi/webserv/src/app/DeleteHandler.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/app/Autoindex.o",
+      "src/app/Autoindex.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/app/Autoindex.cpp",
+    "output": "/home/ilelmahi/webserv/src/app/Autoindex.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/app/RedirectHandler.o",
+      "src/app/RedirectHandler.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/app/RedirectHandler.cpp",
+    "output": "/home/ilelmahi/webserv/src/app/RedirectHandler.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/cgi/CgiSession.o",
+      "src/cgi/CgiSession.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/cgi/CgiSession.cpp",
+    "output": "/home/ilelmahi/webserv/src/cgi/CgiSession.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/c++",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-std=c++98",
+      "-Iincludes",
+      "-c",
+      "-o",
+      "src/cgi/CgiExecutor.o",
+      "src/cgi/CgiExecutor.cpp"
+    ],
+    "directory": "/home/ilelmahi/webserv",
+    "file": "/home/ilelmahi/webserv/src/cgi/CgiExecutor.cpp",
+    "output": "/home/ilelmahi/webserv/src/cgi/CgiExecutor.o"
+  }
+]
