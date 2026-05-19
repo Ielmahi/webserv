@@ -29,16 +29,15 @@ EventLoop::~EventLoop() {
 }
 
 void EventLoop::setup() {
+    if (_config.servers.empty())
+        throw std::runtime_error("EventLoop::setup: no servers configured");
 
-    // TODO [ostouayr]:
-    //   for (size_t i = 0; i < _config.servers.size(); ++i) {
-    //     const ServerConfig& s = _config.servers[i];
-    //     ListenSocket* ls = new ListenSocket(s.host, s.port, &s, this);
-    //     _listeners.push_back(ls);
-    //     // ListenSocket ctor already registered itself with _registry.
-    //   }
-    ListenSocket *ls = new ListenSocket("0.0.0.0", 8080, NULL, this);
-    _listeners.push_back(ls);
+    for (std::size_t i = 0; i < _config.servers.size(); ++i)
+    {
+        const ServerConfig& s = _config.servers[i];
+        ListenSocket* ls = new ListenSocket(s.host, s.port, &s, this);
+        _listeners.push_back(ls);
+    }
 }
 
 void EventLoop::run() {
@@ -67,26 +66,78 @@ void ClientHandler::onPollErr(int fd)
     _loop->removeConnection(fd);
 }
 
+// Extract a status code from a parser error reason like "400 Bad Request: ...".
+static int statusFromReason(const std::string& reason)
+{
+    if (reason.size() < 3) return 400;
+    int code = std::atoi(reason.c_str());
+    if (code >= 400 && code < 600) return code;
+    return 400;
+}
+
 void ClientHandler::onPollIn(int fd)
 {
+    Connection* connection = _loop->getConnection(fd);
+    if (connection == NULL)
+    {
+        _loop->removeConnection(fd);
+        return;
+    }
+
     char buff[4096];
-    int n = 0;
-    n = recv(fd, buff, sizeof(buff), 0);
+    ssize_t n = recv(fd, buff, sizeof(buff), 0);
     if (n <= 0)
     {
         _loop->removeConnection(fd);
-        return ;
+        return;
     }
-    Connection* connection = _loop->getConnection(fd);
-    connection->recv_buf.insert(connection->recv_buf.end(), buff, buff + n);
     connection->last_activity = time(NULL);
 
-    char end[] = "\r\n\r\n";
+    ParseResult r = connection->parser->feedBytes(
+        buff, static_cast<std::size_t>(n));
 
-    std::vector<char>::iterator it = std::search(connection->recv_buf.begin(),
-     connection->recv_buf.end(), end, end + 4);
-    if (it == connection->recv_buf.end())
-        return ;
+    if (r == PARSE_INCOMPLETE)
+        return;
+
+    Response resp;
+    static const std::map<int, std::string> empty_pages;
+    const std::map<int, std::string>& pages =
+        connection->server_cfg ? connection->server_cfg->error_pages
+                               : empty_pages;
+
+    if (r == PARSE_ERROR)
+    {
+        int code = statusFromReason(connection->parser->errorReason());
+        resp = ResponseSerializer::buildErrorResponse(code, pages);
+    }
+    else // PARSE_COMPLETE
+    {
+        connection->current_request = connection->parser->getRequest();
+
+        if (connection->server_cfg == NULL)
+        {
+            resp = ResponseSerializer::buildErrorResponse(500, pages);
+        }
+        else
+        {
+            Router router(_loop->config(), *connection->server_cfg);
+            CgiSession* out_cgi = NULL;
+            resp = router.route(connection->current_request, *connection,
+                                out_cgi, *_loop);
+            if (out_cgi != NULL)
+            {
+                connection->cgi_session = out_cgi;
+                connection->state       = CONN_WAITING_CGI;
+                return;
+            }
+        }
+    }
+
+    connection->current_response = resp;
+    std::vector<char> wire = ResponseSerializer::serialize(resp);
+    connection->send_buf.insert(connection->send_buf.end(),
+                                wire.begin(), wire.end());
+    connection->state = CONN_WRITING_RESPONSE;
     _loop->registry().setWritable(fd, true);
 }
 
@@ -94,11 +145,13 @@ void ClientHandler::onPollOut(int fd)
 {
     Connection* connection = _loop->getConnection(fd);
     if (connection == NULL)
-        return ;
+        return;
     if (connection->send_buf.empty())
     {
-      _loop->registry().setWritable(fd, false);
-        return ;
+        _loop->registry().setWritable(fd, false);
+        if (connection->state == CONN_WRITING_RESPONSE)
+            _loop->removeConnection(fd);
+        return;
     }
     ssize_t n = send(fd, &connection->send_buf[0], connection->send_buf.size(), 0);
     if (n <= 0)
@@ -106,12 +159,13 @@ void ClientHandler::onPollOut(int fd)
         _loop->removeConnection(fd);
         return;
     }
-    connection->last_activity = time(NULL);
-    connection->send_buf.erase(connection->send_buf.begin(), connection->send_buf.begin() + n);
+    connection->send_buf.erase(connection->send_buf.begin(),
+                               connection->send_buf.begin() + n);
     if (connection->send_buf.empty())
     {
         _loop->registry().setWritable(fd, false);
-        return ;
+        if (connection->state == CONN_WRITING_RESPONSE)
+            _loop->removeConnection(fd);
     }
 }
 
