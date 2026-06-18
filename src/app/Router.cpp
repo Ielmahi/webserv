@@ -11,7 +11,7 @@
 Router::Router(const Config &cfg, const ServerConfig &srv)
     : _config(cfg), _server(srv)
 {
-    (void)_config; // currently unused; remove when needed
+    (void)_config;
 }
 
 Response Router::route(const Request &req,

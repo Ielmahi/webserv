@@ -62,6 +62,9 @@ public:
     //             unregisters fd, closes it, deletes the Connection
     void removeConnection(int fd);
 
+    // [ostouayr]: called by CgiSession when its response is ready to send
+    void completeCgi(Connection& connection);
+
     Connection* getConnection(int fd);
 
     FdRegistry&           registry();

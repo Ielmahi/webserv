@@ -29,11 +29,12 @@ CgiSession::~CgiSession() {
     if (_pid > 0 && !_child_reaped) {
         ::kill(_pid, SIGKILL);
         waitpid(_pid, NULL, 0);
+        _child_reaped = true;
     }
-    if (_pipe_in[0] != -1)  close(_pipe_in[0]);
-    if (_pipe_in[1] != -1)  close(_pipe_in[1]);
-    if (_pipe_out[0] != -1) close(_pipe_out[0]);
-    if (_pipe_out[1] != -1) close(_pipe_out[1]);
+    closePipeFd(_pipe_in[0]);
+    closePipeFd(_pipe_in[1]);
+    closePipeFd(_pipe_out[0]);
+    closePipeFd(_pipe_out[1]);
 }
 
 bool CgiSession::start() {
@@ -41,17 +42,17 @@ bool CgiSession::start() {
         return false;
     if (pipe(_pipe_out)< 0)
     {
-        close(_pipe_in[0]);
-        close(_pipe_in[1]);
+        closePipeFd(_pipe_in[0]);
+        closePipeFd(_pipe_in[1]);
         return false;        
     }
     _pid = fork();
     if (_pid < 0)
     {
-        close(_pipe_in[0]);
-        close(_pipe_in[1]);
-        close(_pipe_out[0]);
-        close(_pipe_out[1]);
+        closePipeFd(_pipe_in[0]);
+        closePipeFd(_pipe_in[1]);
+        closePipeFd(_pipe_out[0]);
+        closePipeFd(_pipe_out[1]);
         return false;
     }
     if (_pid == 0)
@@ -88,7 +89,9 @@ bool CgiSession::start() {
         exit(EXIT_FAILURE);
     }
     close(_pipe_in[0]);
+    _pipe_in[0] = -1;
     close(_pipe_out[1]);
+    _pipe_out[1] = -1;
     _loop.registry().registerFd(_pipe_in[1], POLLOUT, this);
     _loop.registry().registerFd(_pipe_out[0], POLLIN, this);
     
@@ -107,16 +110,13 @@ void CgiSession::onPollIn(int fd) {
     }
     else if (bytes_readed == 0)
     {
-        _loop.registry().unregisterFd(fd);
-        close (fd);
-        this->reapChild();
+        closePipeFd(_pipe_out[0]);
+        this->finalizeCgiOutput();
     }
     else if (bytes_readed == -1)
     {
-        _loop.registry().unregisterFd(fd);
-        close (fd);
-        _response.setStatus(500);
-        _finished = true;
+        closePipeFd(_pipe_out[0]);
+        finishWithStatus(500);
     }
 }
 
@@ -125,8 +125,7 @@ void CgiSession::onPollOut(int fd)
     size_t total_size = _req.body.size();
     if (total_size == 0)
     {
-        _loop.registry().unregisterFd(fd);
-        close (fd);
+        closePipeFd(_pipe_in[1]);
         return;
     }
     size_t bytes_remaining = total_size - _body_written;
@@ -139,22 +138,36 @@ void CgiSession::onPollOut(int fd)
         _body_written += bytes_sent;
     else if ( bytes_sent == -1)
     {
-         _loop.registry().unregisterFd(fd);
-        close(fd);
-        _response.setStatus(500);
-        _finished = true;
+        closePipeFd(_pipe_in[1]);
+        finishWithStatus(500);
         return ;
     }
     if (_body_written >= total_size)
     {
-        _loop.registry().unregisterFd(fd);
-        close(fd);
+        closePipeFd(_pipe_in[1]);
     }
 }
 
 void CgiSession::onPollErr(int fd) {
-    // TODO [oachbani]: kill(); _finished = true; _response = 502 Bad Gateway.
-    (void)fd;
+    if (fd == _pipe_out[0])
+    {
+        char buffer[64536];
+        ssize_t bytes_readed = read(fd, buffer, sizeof(buffer));
+        while (bytes_readed > 0)
+        {
+            _cgi_output.insert(_cgi_output.end(), buffer, buffer + bytes_readed);
+            bytes_readed = read(fd, buffer, sizeof(buffer));
+        }
+        closePipeFd(_pipe_out[0]);
+        finalizeCgiOutput();
+        return;
+    }
+    if (fd == _pipe_in[1])
+    {
+        closePipeFd(_pipe_in[1]);
+        if (_pipe_out[0] == -1)
+            finishWithStatus(502);
+    }
 }
 
 bool CgiSession::isTimedOut() const {
@@ -231,7 +244,7 @@ void CgiSession::parseCgiOutput() {
 
     if (split_pos == _cgi_output.end())
     {
-        _response.setStatus(500);
+        _response.setStatus(502);
         _finished = true;
         return;
     }
@@ -277,4 +290,45 @@ void CgiSession::parseCgiOutput() {
         line_end = header_text.find("\r\n", line_start);
     }
     _finished = true;
+}
+
+void CgiSession::closePipeFd(int& fd) {
+    if (fd == -1)
+        return;
+    _loop.registry().unregisterFd(fd);
+    close(fd);
+    fd = -1;
+}
+
+void CgiSession::finishWithStatus(int status_code) {
+    if (_finished)
+        return;
+    _response.setStatus(status_code);
+    _finished = true;
+    notifyIfFinished();
+}
+
+void CgiSession::finalizeCgiOutput() {
+    if (_finished)
+        return;
+    if (_pid > 0 && !_child_reaped)
+    {
+        int status;
+        pid_t result = waitpid(_pid, &status, WNOHANG);
+        if (result == _pid)
+            _child_reaped = true;
+    }
+    if (_cgi_output.empty())
+    {
+        _response.setStatus(502);
+        _finished = true;
+    }
+    else
+        parseCgiOutput();
+    notifyIfFinished();
+}
+
+void CgiSession::notifyIfFinished() {
+    if (_finished)
+        _loop.completeCgi(_conn);
 }

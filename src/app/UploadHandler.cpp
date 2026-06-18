@@ -49,7 +49,6 @@ Response handleUpload(const Request &req, const LocationConfig &loc)
     {
         if (!parts[i].filename.empty())
         {
-
             std::string fname = parts[i].filename;
             size_t slash_pos = fname.find_last_of("/\\");
             if (slash_pos != std::string::npos)

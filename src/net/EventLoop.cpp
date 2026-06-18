@@ -186,5 +186,21 @@ void EventLoop::removeConnection(int fd) {
     _connections.erase(it);
 }
 
+void EventLoop::completeCgi(Connection& connection) {
+    if (connection.cgi_session == NULL)
+        return;
+    if (!connection.cgi_session->finished())
+        return;
+    if (connection.state != CONN_WAITING_CGI)
+        return;
+
+    connection.current_response = connection.cgi_session->response();
+    std::vector<char> wire = ResponseSerializer::serialize(connection.current_response);
+    connection.send_buf.insert(connection.send_buf.end(),
+                               wire.begin(), wire.end());
+    connection.state = CONN_WRITING_RESPONSE;
+    _registry.setWritable(connection.fd, true);
+}
+
 FdRegistry&    EventLoop::registry()        { return _registry; }
 const Config&  EventLoop::config()   const  { return _config; }
