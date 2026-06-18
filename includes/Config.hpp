@@ -25,6 +25,7 @@ struct LocationConfig {
     std::string                          index;           // default file
     bool                                 autoindex;       // dir listing on/off
     std::string                          redirect;        // "" or target URL
+    int                                  redirect_code;   // 301/302/... for return
     std::string                          upload_path;     // where uploads land
     std::map<std::string, std::string>   cgi;             // ".php" -> "/usr/bin/php-cgi"
     LocationConfig();

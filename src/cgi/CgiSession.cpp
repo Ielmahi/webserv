@@ -171,18 +171,29 @@ void CgiSession::onPollErr(int fd) {
 }
 
 bool CgiSession::isTimedOut() const {
-    // TODO [oachbani]:
-    //   const int CGI_TIMEOUT = 10;   // seconds; tune later
-    //   return (time(NULL) - _started_at) > CGI_TIMEOUT;
-    return false;
+    const int CGI_TIMEOUT = 10;
+
+    if (_finished || _started_at == 0)
+        return false;
+    return (time(NULL) - _started_at) > CGI_TIMEOUT;
 }
 
 void CgiSession::kill() {
-    // TODO [oachbani]:
-    //   if (_pid > 0) ::kill(_pid, SIGTERM);
-    //   record a "needs SIGKILL" timestamp; if still alive after 1s, SIGKILL.
-    //   close all open pipe fds, unregisterFd().
-    //   _finished = true.
+    if (_finished)
+        return;
+    closePipeFd(_pipe_in[0]);
+    closePipeFd(_pipe_in[1]);
+    closePipeFd(_pipe_out[0]);
+    closePipeFd(_pipe_out[1]);
+    if (_pid > 0 && !_child_reaped)
+    {
+        ::kill(_pid, SIGKILL);
+        waitpid(_pid, NULL, 0);
+        _child_reaped = true;
+    }
+    _response.setStatus(504);
+    _finished = true;
+    notifyIfFinished();
 }
 
 void CgiSession::reapChild() {

@@ -33,7 +33,7 @@ Response handleAutoindex(const std::string& fs_path,
                          const std::string& uri,
                          const LocationConfig& loc);
 
-// [oachbani]: 301 with Location: <target>
-Response handleRedirect(const std::string& target);
+// [oachbani]: redirect with Location: <target>
+Response handleRedirect(const std::string& target, int status_code);
 
 #endif // HANDLERS_HPP

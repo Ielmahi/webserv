@@ -155,6 +155,7 @@ Config ConfigParser::parseFromFile(const std::string& path)
                             throw std::runtime_error("config: upload_path cannot be empty");
                         if (!is_number(contentSplit[i]))
                             throw std::runtime_error("config: redirect status code must be a number");
+                        location.redirect_code = atoi(contentSplit[i].c_str());
                         i++;
                         location.redirect = contentSplit[i];
                         i++;

@@ -13,7 +13,7 @@
 // -----------------------------------------------------------------------------
 LocationConfig::LocationConfig()
     : path(), root(), methods(), index(), autoindex(false),
-      redirect(), upload_path(), cgi() {
+      redirect(), redirect_code(302), upload_path(), cgi() {
     // TODO [ostouayr]: nothing else; defaults set in initializer list.
 }
 
