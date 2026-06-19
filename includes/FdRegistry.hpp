@@ -13,7 +13,8 @@
 #include "Common.hpp"
 #include <cerrno>
 #include <poll.h>
-#include "EventLoop.hpp"
+#include <map>
+#include <vector>
 
 class EventLoop;
 
@@ -37,7 +38,7 @@ public:
 // -----------------------------------------------------------------------------
 class FdRegistry {
 public:
-    FdRegistry();
+    FdRegistry(EventLoop* loop);
     ~FdRegistry();
 
     // [ostouayr]: add fd with the given event mask (POLLIN | POLLOUT | ...)

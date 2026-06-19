@@ -6,6 +6,7 @@
 // =============================================================================
 
 #include "FdRegistry.hpp"
+#include "EventLoop.hpp"
 
 // -----------------------------------------------------------------------------
 // IFdHandler
@@ -15,7 +16,8 @@ IFdHandler::~IFdHandler() {}
 // -----------------------------------------------------------------------------
 // FdRegistry
 // -----------------------------------------------------------------------------
-FdRegistry::FdRegistry() : _pollfds(), _handlers(), _running(false) {}
+FdRegistry::FdRegistry(EventLoop* loop)
+    : _pollfds(), _handlers(), _running(false), _loop(loop) {}
 
 FdRegistry::~FdRegistry() {
     // TODO [ostouayr]: do NOT close fds here -- their owners (ListenSocket,

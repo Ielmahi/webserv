@@ -16,7 +16,7 @@
 #include "Response.hpp"
 
 EventLoop::EventLoop(const Config& cfg)
-    : _config(cfg), _registry(), _listeners(), _connections(),
+    : _config(cfg), _registry(this), _listeners(), _connections(),
       _ClientHandler(this), _client_timeout(60) {
     // TODO [ostouayr]: pick reasonable default timeout (60s is safe).
 }
