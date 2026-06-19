@@ -66,6 +66,25 @@ void ClientHandler::onPollErr(int fd)
     _loop->removeConnection(fd);
 }
 
+void EventLoop::sweepTimeouts()
+{
+    time_t now = time(NULL);
+    std::vector<int> toRemove;
+
+    for (std::map<int, Connection*>::iterator it = _connections.begin();
+         it != _connections.end();
+         ++it)
+    {
+        Connection *conn = it->second;
+
+        if (now - conn->last_activity > _client_timeout)
+            toRemove.push_back(it->first);
+    }
+
+    for (size_t i = 0; i < toRemove.size(); ++i)
+        removeConnection(toRemove[i]);
+}
+
 // Extract a status code from a parser error reason like "400 Bad Request: ...".
 static int statusFromReason(const std::string& reason)
 {
@@ -110,7 +129,7 @@ void ClientHandler::onPollIn(int fd)
         int code = statusFromReason(connection->parser->errorReason());
         resp = ResponseSerializer::buildErrorResponse(code, pages);
     }
-    else // PARSE_COMPLETE
+    else
     {
         connection->current_request = connection->parser->getRequest();
 

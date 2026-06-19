@@ -12,9 +12,9 @@
 
 #include "Common.hpp"
 #include "Config.hpp"
-#include "FdRegistry.hpp"
 #include "sys/socket.h"
 #include <netinet/in.h>
+#include "FdRegistry.hpp"
 #include "stdexcept"
 #include "fcntl.h"
 #include <unistd.h>
@@ -66,6 +66,8 @@ public:
     void completeCgi(Connection& connection);
 
     Connection* getConnection(int fd);
+
+    void sweepTimeouts(void);
 
     FdRegistry&           registry();
     const Config&         config() const;

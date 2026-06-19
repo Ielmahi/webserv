@@ -13,6 +13,9 @@
 #include "Common.hpp"
 #include <cerrno>
 #include <poll.h>
+#include "EventLoop.hpp"
+
+class EventLoop;
 
 // -----------------------------------------------------------------------------
 // IFdHandler  --  any object that wants poll callbacks implements this
@@ -52,6 +55,7 @@ public:
     // [ostouayr]: makes run() return on next iteration (signal handler safe)
     void stop();
 
+
     // [ostouayr]: read-only view of pollfds (for diagnostics only)
     const std::vector<struct pollfd>& pollFds() const;
 
@@ -59,6 +63,7 @@ private:
     std::vector<struct pollfd>     _pollfds;
     std::map<int, IFdHandler*>     _handlers;
     bool                           _running;
+    EventLoop                       *_loop;
 
     FdRegistry(const FdRegistry&);
     FdRegistry& operator=(const FdRegistry&);
