@@ -77,10 +77,25 @@ void EventLoop::sweepTimeouts()
     {
         Connection *conn = it->second;
 
+        if (conn->state == CONN_WAITING_CGI)
+        {
+            if (conn->cgi_session && conn->cgi_session->isTimedOut())
+            {
+                 conn->cgi_session->kill();
+
+                 Response res;
+                res.status_code = 504;
+                res.status_message = "Gateway Timeout";
+
+                conn->send_buf = ResponseSerializer::serialize(res);
+                conn->state = CONN_WRITING_RESPONSE;
+
+                _registry.setWritable(conn->fd, true);
+    }
+        }
         if (now - conn->last_activity > _client_timeout)
             toRemove.push_back(it->first);
     }
-
     for (size_t i = 0; i < toRemove.size(); ++i)
         removeConnection(toRemove[i]);
 }
