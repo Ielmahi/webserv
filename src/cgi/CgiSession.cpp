@@ -9,6 +9,7 @@
 
 #include "CgiSession.hpp"
 #include "EventLoop.hpp"
+#include <fcntl.h>
 #include <signal.h>
 
 CgiSession::CgiSession(const Request& req,
@@ -92,6 +93,8 @@ bool CgiSession::start() {
     _pipe_in[0] = -1;
     close(_pipe_out[1]);
     _pipe_out[1] = -1;
+    fcntl(_pipe_in[1], F_SETFL, O_NONBLOCK);
+    fcntl(_pipe_out[0], F_SETFL, O_NONBLOCK);
     _loop.registry().registerFd(_pipe_in[1], POLLOUT, this);
     _loop.registry().registerFd(_pipe_out[0], POLLIN, this);
     
