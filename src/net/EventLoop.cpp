@@ -26,6 +26,19 @@ EventLoop::~EventLoop() {
     //   for (each Connection*) delete it; (its dtor closes fd, frees parser/cgi)
     //   for (each ListenSocket*) delete it;
     //   _registry destructor runs automatically.
+    for (std::map<int, Connection*>::iterator it = _connections.begin();
+         it != _connections.end();
+         ++it)
+    {
+        delete it->second;
+    }
+    _connections.clear();
+
+    for (size_t i = 0; i < _listeners.size(); ++i)
+    {
+        delete _listeners[i];
+    }
+    _listeners.clear();
 }
 
 void EventLoop::setup() {
