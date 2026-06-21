@@ -1,11 +1,3 @@
-// =============================================================================
-//  src/main.cpp
-//  OWNER: [ostouayr]
-//
-//  Entry point. Parses argv, builds Config, runs EventLoop.
-//  Subject IV.1: ./webserv [configuration file]
-// =============================================================================
-
 #include "Config.hpp"
 #include "EventLoop.hpp"
 #include <iostream>
@@ -18,10 +10,6 @@ static void handleSignal(int /*sig*/)
     if (g_loop)
         g_loop->stop();
 }
-
-// Default Config used until ConfigParser::parseFromFile() is finished.
-// One server on 0.0.0.0:8080, one "/" location rooted at ./www.
-
 
 int main(int argc, char** argv)
 {
