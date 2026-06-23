@@ -10,6 +10,7 @@
 #include "CgiSession.hpp"
 #include "EventLoop.hpp"
 #include <fcntl.h>
+#include <limits.h>
 #include <signal.h>
 
 CgiSession::CgiSession(const Request& req,
@@ -219,6 +220,20 @@ std::vector<std::string> CgiSession::buildEnv() const {
 
     env.push_back("REQUEST_METHOD=" + _req.method_str);
     env.push_back("SCRIPT_NAME=" + _script_path); 
+    // Required by PHP's CGI SAPI to select the script and pass its
+    // force-redirect safety check.  Other CGI interpreters ignore them.
+    std::string script_filename = _script_path;
+    char working_directory[PATH_MAX];
+    if (!_script_path.empty() && _script_path[0] != '/'
+        && getcwd(working_directory, sizeof(working_directory)) != NULL)
+    {
+        std::string::size_type slash = _script_path.find_last_of('/');
+        std::string filename = (slash == std::string::npos)
+            ? _script_path : _script_path.substr(slash + 1);
+        script_filename = std::string(working_directory) + "/" + filename;
+    }
+    env.push_back("SCRIPT_FILENAME=" + script_filename);
+    env.push_back("REDIRECT_STATUS=1");
     env.push_back("QUERY_STRING=" + _req.query);
 
     std::string contentType = _req.getHeader("content-type");
