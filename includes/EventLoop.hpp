@@ -12,13 +12,14 @@
 
 #include "Common.hpp"
 #include "Config.hpp"
-#include "FdRegistry.hpp"
 #include "sys/socket.h"
 #include <netinet/in.h>
+#include "FdRegistry.hpp"
 #include "stdexcept"
 #include "fcntl.h"
 #include <unistd.h>
 #include <algorithm>
+#include <iostream>
 
 class ListenSocket;
 class EventLoop;
@@ -61,7 +62,12 @@ public:
     //             unregisters fd, closes it, deletes the Connection
     void removeConnection(int fd);
 
+    // [ostouayr]: called by CgiSession when its response is ready to send
+    void completeCgi(Connection& connection);
+
     Connection* getConnection(int fd);
+
+    void sweepTimeouts(void);
 
     FdRegistry&           registry();
     const Config&         config() const;

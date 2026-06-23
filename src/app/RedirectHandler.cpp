@@ -5,9 +5,9 @@
 
 #include "Handlers.hpp"
 
-Response handleRedirect(const std::string& target) {
+Response handleRedirect(const std::string& target, int status_code) {
       Response r;
-      r.setStatus(301);
+      r.setStatus(status_code);
       r.setHeader("Location", target);
       r.setBodyFromString("");
       return r;

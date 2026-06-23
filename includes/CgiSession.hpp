@@ -84,6 +84,10 @@ private:
     // [oachbani]: split _cgi_output at \r\n\r\n into headers + body,
     //             populate _response.
     void parseCgiOutput();
+    void closePipeFd(int& fd);
+    void finishWithStatus(int status_code);
+    void finalizeCgiOutput();
+    void notifyIfFinished();
 
     CgiSession(const CgiSession&);
     CgiSession& operator=(const CgiSession&);

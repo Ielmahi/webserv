@@ -36,6 +36,12 @@ std::string MimeTypes::fromPath(const std::string& path)
         table["ico"]  = "image/x-icon";
         table["txt"]  = "text/plain";
         table["pdf"]  = "application/pdf";
+        table["mp4"]  = "video/mp4";
+        table["webm"] = "video/webm";
+        table["mov"]  = "video/quicktime";
+        table["avi"]  = "video/x-msvideo";
+        table["mp3"]  = "audio/mpeg";
+        table["wav"]  = "audio/wav";
     }
 
     std::map<std::string, std::string>::const_iterator it = table.find(ext);

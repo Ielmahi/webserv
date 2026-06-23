@@ -4,6 +4,10 @@ webserv
 *.o
 *.d
 
+# clangd / IDE indexer artifacts
+compile_commands.json
+.cache/
+
 # editor / OS junk
 .vscode/
 .idea/

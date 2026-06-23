@@ -36,8 +36,8 @@ public:
                    CgiSession*& out_cgi,
                    EventLoop& loop);
 
-    // [oachbani]: URI -> filesystem path using location.root.
-    //             Strips matched prefix, joins with root, normalizes.
+    // [oachbani]: URI -> filesystem path using root semantics:
+    //             joins location.root with the full URI path.
     //             Caller must still check for "../" traversal.
     static std::string resolveUriToPath(const std::string& uri,
                                         const LocationConfig& loc);

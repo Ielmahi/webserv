@@ -11,7 +11,7 @@
 Router::Router(const Config &cfg, const ServerConfig &srv)
     : _config(cfg), _server(srv)
 {
-    (void)_config; // currently unused; remove when needed
+    (void)_config;
 }
 
 Response Router::route(const Request &req,
@@ -30,7 +30,7 @@ Response Router::route(const Request &req,
         return buildError(413);
 
     if (!loc->redirect.empty())
-        return handleRedirect(loc->redirect);
+        return handleRedirect(loc->redirect, loc->redirect_code);
     std::string fs_path = resolveUriToPath(req.path, *loc);
     if (fs_path.find("..") != std::string::npos)
         return buildError(403);
@@ -72,17 +72,17 @@ std::string Router::resolveUriToPath(const std::string &uri,
                                      const LocationConfig &loc)
 {
     std ::string hard_drive_path = loc.root;
-    std ::string remaining_uri = uri.substr(loc.path.length());
 
     if (!hard_drive_path.empty() && hard_drive_path[hard_drive_path.length() - 1] == '/')
     {
-        if (!remaining_uri.empty() && remaining_uri[0] == '/')
-            remaining_uri = remaining_uri.substr(1);
+        if (!uri.empty() && uri[0] == '/')
+            return hard_drive_path + uri.substr(1);
+        return hard_drive_path + uri;
     }
-    else if (!remaining_uri.empty() && remaining_uri[0] != '/')
-        hard_drive_path += "/";
 
-    return hard_drive_path + remaining_uri;
+    if (!uri.empty() && uri[0] != '/')
+        hard_drive_path += "/";
+    return hard_drive_path + uri;
 }
 
 Response Router::handleGet(const Request &r, const LocationConfig &l,

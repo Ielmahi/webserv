@@ -6,6 +6,7 @@
 // =============================================================================
 
 #include "FdRegistry.hpp"
+#include "EventLoop.hpp"
 
 // -----------------------------------------------------------------------------
 // IFdHandler
@@ -15,7 +16,8 @@ IFdHandler::~IFdHandler() {}
 // -----------------------------------------------------------------------------
 // FdRegistry
 // -----------------------------------------------------------------------------
-FdRegistry::FdRegistry() : _pollfds(), _handlers(), _running(false) {}
+FdRegistry::FdRegistry(EventLoop* loop)
+    : _pollfds(), _handlers(), _running(false), _loop(loop) {}
 
 FdRegistry::~FdRegistry() {
     // TODO [ostouayr]: do NOT close fds here -- their owners (ListenSocket,
@@ -114,7 +116,10 @@ void FdRegistry::run() {
                 break;
         }
         if (n == 0)
+        {
+            this->_loop->sweepTimeouts();
             continue;
+        }
         std::vector<struct pollfd> snapshot = _pollfds;
         for (size_t i = 0; i < snapshot.size(); i++)
         {
@@ -150,6 +155,7 @@ void FdRegistry::run() {
                 handler->onPollOut(fd);
             }
         }
+        this->_loop->sweepTimeouts();
     }
     //
     //   IMPORTANT: subject says "Checking the value of errno to adjust the
@@ -157,6 +163,7 @@ void FdRegistry::run() {
     //              a read or write operation." -- the EINTR check above is
     //              on poll(), not on read/write, so it's fine.
 }
+
 
 void FdRegistry::stop() {
     _running = false;

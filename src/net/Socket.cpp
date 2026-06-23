@@ -32,7 +32,8 @@ ListenSocket::ListenSocket(const std::string& host, int port,
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = INADDR_ANY;
     addr.sin_port = htons(port);
-    bind(_fd, (struct sockaddr *)&addr, sizeof (addr));
+    if (bind(_fd, (struct sockaddr *)&addr, sizeof (addr)) == -1)
+        throw std::runtime_error("bind filed");
     listen(_fd, 10);
     _loop->registry().registerFd(_fd, POLLIN, this);
     (void) host;
