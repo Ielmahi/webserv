@@ -63,6 +63,7 @@ Response handleUpload(const Request &req, const LocationConfig &loc)
             std::ofstream ofs(full_path.c_str(), std::ios::out | std::ios::binary);
             if (!ofs.is_open())
             {
+                std::cerr << "Failed to open file for writing: " << full_path << std::endl;
                 res.setStatus(500);
                 return res;
             }
@@ -73,6 +74,7 @@ Response handleUpload(const Request &req, const LocationConfig &loc)
                 if (ofs.bad())
                 {
                     ofs.close();
+                    std::cerr << "Failed to open file for writing: " << full_path << std::endl;
                     res.setStatus(500);
                     return res;
                 }
