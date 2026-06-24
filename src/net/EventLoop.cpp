@@ -1,12 +1,3 @@
-// =============================================================================
-//  src/net/EventLoop.cpp
-//  OWNER: [ostouayr]
-//
-//  Top-level orchestrator. This file is the SPINE of the server.
-//  It also defines the IFdHandler that drives the parse->route->serialize
-//  pipeline on each Connection (typically as an inner/anon class).
-// =============================================================================
-
 #include "EventLoop.hpp"
 #include "Socket.hpp"
 #include "Connection.hpp"
@@ -18,14 +9,11 @@
 EventLoop::EventLoop(const Config& cfg)
     : _config(cfg), _registry(this), _listeners(), _connections(),
       _ClientHandler(this), _client_timeout(60) {
-    // TODO [ostouayr]: pick reasonable default timeout (60s is safe).
-}
+
+    }
 
 EventLoop::~EventLoop() {
-    // TODO [ostouayr]:
-    //   for (each Connection*) delete it; (its dtor closes fd, frees parser/cgi)
-    //   for (each ListenSocket*) delete it;
-    //   _registry destructor runs automatically.
+
     for (std::map<int, Connection*>::iterator it = _connections.begin();
          it != _connections.end();
          ++it)
@@ -42,6 +30,7 @@ EventLoop::~EventLoop() {
 }
 
 void EventLoop::setup() {
+
     if (_config.servers.empty())
         throw std::runtime_error("EventLoop::setup: no servers configured");
 
@@ -54,10 +43,6 @@ void EventLoop::setup() {
 }
 
 void EventLoop::run() {
-    // TODO [ostouayr]:
-    //   _registry.run();
-    //   (timeout sweep can live in _registry's loop, or be polled here via
-    //    a side channel -- either is fine. Keep it simple.)
     _registry.run();
 }
 
@@ -113,12 +98,13 @@ void EventLoop::sweepTimeouts()
         removeConnection(toRemove[i]);
 }
 
-// Extract a status code from a parser error reason like "400 Bad Request: ...".
 static int statusFromReason(const std::string& reason)
 {
-    if (reason.size() < 3) return 400;
+    if (reason.size() < 3)
+     return 400;
     int code = std::atoi(reason.c_str());
-    if (code >= 400 && code < 600) return code;
+    if (code >= 400 && code < 600)
+     return code;
     return 400;
 }
 
@@ -183,7 +169,7 @@ void ClientHandler::onPollIn(int fd)
     connection->current_response = resp;
     std::vector<char> wire = ResponseSerializer::serialize(resp);
     connection->send_buf.insert(connection->send_buf.end(),
-                                wire.begin(), wire.end());
+        wire.begin(), wire.end());
     connection->state = CONN_WRITING_RESPONSE;
     _loop->registry().setWritable(fd, true);
 }
@@ -249,5 +235,11 @@ void EventLoop::completeCgi(Connection& connection) {
     _registry.setWritable(connection.fd, true);
 }
 
-FdRegistry&    EventLoop::registry()        { return _registry; }
-const Config&  EventLoop::config()   const  { return _config; }
+FdRegistry&    EventLoop::registry()
+{
+     return _registry;
+}
+const Config&  EventLoop::config() const
+{
+    return _config;
+}
