@@ -54,6 +54,7 @@ Config ConfigParser::parseFromFile(const std::string& path)
                 if (!is_number(contentSplit[i + 1].c_str()))
                     throw std::runtime_error("config: client max body size must be a number");
                 serverConfig.client_max_body_size = atoi(contentSplit[i + 1].c_str());
+                std::cout << "client_max_body_size: " << serverConfig.client_max_body_size << std::endl;
                 expect(contentSplit[i + 2], ";");
                 i += 3;
             }

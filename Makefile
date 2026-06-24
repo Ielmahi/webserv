@@ -39,7 +39,6 @@ SRCS_OACHBANI := \
 	src/app/Router.cpp \
 	src/app/StaticHandler.cpp \
 	src/app/UploadHandler.cpp \
-	src/app/DeleteHandler.cpp \
 	src/app/Autoindex.cpp \
 	src/app/RedirectHandler.cpp \
 	src/cgi/CgiSession.cpp \
