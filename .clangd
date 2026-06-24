@@ -1,3 +1,0 @@
-CompileFlags:
-  Add: [-Iincludes, -std=c++98, -Wall, -Wextra]
-  Remove: [-Werror]

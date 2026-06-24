@@ -186,6 +186,7 @@ void ClientHandler::onPollOut(int fd)
             _loop->removeConnection(fd);
         return;
     }
+
     ssize_t n = send(fd, &connection->send_buf[0], connection->send_buf.size(), 0);
     if (n <= 0)
     {

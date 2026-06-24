@@ -7,15 +7,17 @@ IFdHandler::~IFdHandler()
 }
 
 FdRegistry::FdRegistry(EventLoop* loop)
-    : _pollfds(), _handlers(), _running(false), _loop(loop) {
+    : _pollfds(), _handlers(), _running(false), _loop(loop)
+{
+}
 
-    }
-
-FdRegistry::~FdRegistry() {
+FdRegistry::~FdRegistry()
+{
 
 }
 
-void FdRegistry::registerFd(int fd, short events, IFdHandler* h) {
+void FdRegistry::registerFd(int fd, short events, IFdHandler* h)
+{
 
     struct pollfd fds;
     std::map<int, IFdHandler*>::iterator it = _handlers.find(fd);
@@ -43,7 +45,8 @@ void FdRegistry::registerFd(int fd, short events, IFdHandler* h) {
     }
 }
 
-void FdRegistry::unregisterFd(int fd) {
+void FdRegistry::unregisterFd(int fd)
+{
     _handlers.erase(fd);
     for (size_t i = 0; i < _pollfds.size(); i++)
     {
@@ -55,7 +58,9 @@ void FdRegistry::unregisterFd(int fd) {
     }
 }
 
-void FdRegistry::setWritable(int fd, bool yes) {
+void FdRegistry::setWritable(int fd, bool yes)
+{
+
     for (size_t i = 0; i < _pollfds.size(); i++)
     {
         if (_pollfds[i].fd == fd)
@@ -71,18 +76,19 @@ void FdRegistry::setWritable(int fd, bool yes) {
     }
 }
 
-void FdRegistry::run() {
+void FdRegistry::run()
+{
+
     _running = true;
     while (_running)
     {
         int n = poll(&_pollfds[0], _pollfds.size(), 1000);
-        std::cout << "hello" << std::endl;
         if (n < 0)
         {
             if (errno == EINTR)
-            continue;
+                continue;
             else
-            break;
+                break;
         }
         if (n == 0)
         {
@@ -92,9 +98,9 @@ void FdRegistry::run() {
         std::vector<struct pollfd> snapshot = _pollfds;
         for (size_t i = 0; i < snapshot.size(); i++)
         {
-             if (snapshot[i].revents == 0)
-                continue;
-             if (snapshot[i].revents & (POLLERR | POLLHUP | POLLNVAL))
+            if (snapshot[i].revents == 0)
+            continue;
+            if (snapshot[i].revents & (POLLERR | POLLHUP | POLLNVAL))
             {
                 int fd = snapshot[i].fd;
                 std::map<int, IFdHandler*>::iterator it = _handlers.find(fd);
