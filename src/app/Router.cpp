@@ -125,17 +125,9 @@ Response Router::handlePost(const Request &req, const LocationConfig &loc,
     (void)fs_path;
 
     if (loc.upload_path.empty())
-    {
         return buildError(403);
-    }
 
-    std::map<std::string, std::string>::const_iterator it = req.headers.find("content-type");
-    if (it != req.headers.end() && it->second.find("multipart/form-data") != std::string::npos)
-    {
-        return handleUpload(req, loc);
-    }
-
-    return buildError(400);
+    return handleUpload(req, loc);
 }
 
 Response Router::handleDelete(const Request &r, const LocationConfig &l,

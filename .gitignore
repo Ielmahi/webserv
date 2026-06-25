@@ -20,4 +20,5 @@ Thumbs.db
 *:Zone.Identifier
 
 # uploaded files shouldn't be committed
+www/uploads/*
 !www/uploads/.gitkeep
