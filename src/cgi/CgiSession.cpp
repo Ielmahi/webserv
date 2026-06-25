@@ -219,7 +219,12 @@ std::vector<std::string> CgiSession::buildEnv() const {
     env.push_back("SERVER_SOFTWARE=Webserv/1.0");
 
     env.push_back("REQUEST_METHOD=" + _req.method_str);
-    env.push_back("SCRIPT_NAME=" + _script_path); 
+    env.push_back("SCRIPT_NAME=" + _script_path);
+    // Required by the 42 cgi_tester: it builds a URL from HTTP_HOST + REQUEST_URI
+    // and refuses to run without PATH_INFO. _req.uri keeps the query string,
+    // _req.path is the decoded path with the query stripped.
+    env.push_back("REQUEST_URI=" + _req.uri);
+    env.push_back("PATH_INFO=" + _req.path);
     // Required by PHP's CGI SAPI to select the script and pass its
     // force-redirect safety check.  Other CGI interpreters ignore them.
     std::string script_filename = _script_path;
