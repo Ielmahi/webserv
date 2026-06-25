@@ -96,7 +96,6 @@ Response handleUpload(const Request &req, const LocationConfig &loc)
 {
     Response res;
 
-    std :: cout << "hello world " << std :: endl;
 
     std::map<std::string, std::string>::const_iterator it = req.headers.find("content-type");
     std::map<std::string, std::string>::const_iterator itcl = req.headers.find("content-length");
