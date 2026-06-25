@@ -50,11 +50,13 @@ ParseResult RequestParser::feedBytes(const char* buf, std::size_t n)
             std::string line = _buffer.substr(0, pos);
             _buffer.erase(0, pos + 2);
 
-            if (line.empty()) {
+            if (line.empty())
+            {
                 std::string te = _req.getHeader("Transfer-Encoding");
                 std::string cl = _req.getHeader("Content-Length");
                 bool is_chunked = false;
-                if (!te.empty()) {
+                if (!te.empty())
+                {
                     std::string te_lower = te;
                     for (std::string::size_type i = 0; i < te_lower.size(); ++i)
                         te_lower[i] = static_cast<char>(
@@ -187,7 +189,8 @@ bool RequestParser::parseRequestLine(const std::string& line)
     if (method == "GET")          _req.method = METHOD_GET;
     else if (method == "POST")    _req.method = METHOD_POST;
     else if (method == "DELETE")  _req.method = METHOD_DELETE;
-    else {
+    else
+    {
         _req.method     = METHOD_UNKNOWN;
         _req.method_str = method;
         _error_reason   = "501 Not Implemented: method " + method;
@@ -211,10 +214,13 @@ bool RequestParser::parseRequestLine(const std::string& line)
     _req.version = version;
 
     std::size_t qpos = uri.find('?');
-    if (qpos == std::string::npos) {
+    if (qpos == std::string::npos)
+    {
         _req.path  = uri;
         _req.query = "";
-    } else {
+    }
+    else
+    {
         _req.path  = uri.substr(0, qpos);
         _req.query = uri.substr(qpos + 1);
     }
