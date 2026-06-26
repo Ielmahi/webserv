@@ -88,7 +88,7 @@ bool CgiSession::start() {
         envp.push_back(NULL);
 
         execve(argv[0], argv, &envp[0]);
-        exit(EXIT_FAILURE);
+        std :: exit(EXIT_FAILURE);
     }
     close(_pipe_in[0]);
     _pipe_in[0] = -1;
