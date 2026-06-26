@@ -41,6 +41,12 @@ Response Router::route(const Request &req,
         const std::string &interpreter = it->second;
         if (fs_path.length() >= ext.length() && fs_path.compare(fs_path.length() - ext.length(), ext.length(), ext) == 0)
         {
+            struct stat script_stat;
+            if (stat(fs_path.c_str(), &script_stat) < 0)
+                return buildError(404);
+            if (!S_ISREG(script_stat.st_mode))
+                return buildError(403);
+
             out_cgi = new CgiSession(req, fs_path, interpreter, *loc, conn, loop);
             if (!out_cgi->start())
             {
