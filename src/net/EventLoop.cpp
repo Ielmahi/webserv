@@ -81,7 +81,7 @@ void EventLoop::sweepTimeouts()
             {
                  conn->cgi_session->kill();
 
-                 Response res;
+                Response res;
                 res.status_code = 504;
                 res.status_message = "Gateway Timeout";
 

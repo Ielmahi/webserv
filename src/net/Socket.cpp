@@ -27,12 +27,16 @@ ListenSocket::ListenSocket(const std::string& host, int port,
     (void) host;
 }
 
-ListenSocket::~ListenSocket() {
+ListenSocket::~ListenSocket()
+{
     if (_fd >= 0)
         close(_fd);
 }
 
-int ListenSocket::fd() const { return _fd; }
+int ListenSocket::fd() const
+{
+    return _fd;
+}
 
 const ServerConfig* ListenSocket::cfg() const { return _cfg; }
 
@@ -44,8 +48,9 @@ void ListenSocket::onPollIn(int fd) {
         socklen_t len = sizeof(addr);
         int newFd = accept(_fd, (sockaddr*)&addr, &len);
         if (newFd < 0)
-            break;
-        fcntl(newFd, F_SETFL, O_NONBLOCK);
+            throw std::runtime_error("accept failed");
+        if (fcntl(newFd, F_SETFL, O_NONBLOCK) == -1)
+            throw std::runtime_error("fcntl failed");
         Connection* c = new Connection;
         c->fd = newFd;
         c->client_addr = addr;
@@ -58,10 +63,12 @@ void ListenSocket::onPollIn(int fd) {
     (void)fd;
 }
 
-void ListenSocket::onPollOut(int /*fd*/) {
+void ListenSocket::onPollOut(int /*fd*/)
+{
 
 }
 
-void ListenSocket::onPollErr(int /*fd*/) {
+void ListenSocket::onPollErr(int /*fd*/)
+{
 
 }

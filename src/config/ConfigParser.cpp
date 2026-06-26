@@ -1,12 +1,6 @@
-// =============================================================================
-//  src/config/ConfigParser.cpp
-//  OWNER: [ostouayr]
-//
-//  Reads an NGINX-style .conf file and produces a Config.
-// =============================================================================
-
 #include "Config.hpp"
 #include <stdexcept>
+#include <limits>
 
 Config ConfigParser::parseFromFile(const std::string& path)
 {
@@ -51,9 +45,15 @@ Config ConfigParser::parseFromFile(const std::string& path)
             }
             else if (contentSplit[i] == "client_max_body_size")
             {
-                if (!is_number(contentSplit[i + 1].c_str()))
-                    throw std::runtime_error("config: client max body size must be a number");
-                serverConfig.client_max_body_size = atoi(contentSplit[i + 1].c_str());
+                char *end;
+                unsigned long number = strtoul(contentSplit[i + 1].c_str(), &end, 10);
+                if (*end != '\0')
+                    throw std::runtime_error("invalid client body max number");
+                if (errno == ERANGE)
+                    throw std::runtime_error("client max body size too large");
+                if (number > std::numeric_limits<size_t>::max())
+                    throw std::runtime_error("client max body size too large");
+                serverConfig.client_max_body_size = static_cast<size_t>(number);
                 expect(contentSplit[i + 2], ";");
                 i += 3;
             }

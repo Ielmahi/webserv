@@ -110,7 +110,6 @@ void FdRegistry::run()
                 handler->onPollErr(fd);
                 continue;
             }
-
             else if (snapshot[i].revents & POLLIN)
             {
                 int fd = snapshot[i].fd;
@@ -132,11 +131,6 @@ void FdRegistry::run()
         }
         this->_loop->sweepTimeouts();
     }
-    //
-    //   IMPORTANT: subject says "Checking the value of errno to adjust the
-    //              server behaviour is strictly forbidden after performing
-    //              a read or write operation." -- the EINTR check above is
-    //              on poll(), not on read/write, so it's fine.
 }
 
 
