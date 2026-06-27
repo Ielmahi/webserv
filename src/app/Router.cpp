@@ -131,9 +131,10 @@ Response Router::handleGet(const Request &r, const LocationConfig &l,
 
     if (S_ISDIR(file_stat.st_mode))
     {
-        if (!l.index.empty())
+        const std::string &index = l.index.empty() ? _server.intdex : l.index;
+        if (!index.empty())
         {
-            std::string index_path = fs_path + "/" + l.index;
+            std::string index_path = fs_path + "/" + index;
             struct stat index_stat;
             if (stat(index_path.c_str(), &index_stat) == 0 && S_ISREG(index_stat.st_mode))
             {
