@@ -8,6 +8,24 @@
 #include "CgiSession.hpp"
 #include <sys/stat.h>
 
+bool hasParentDirectorySegment(const std::string &path)
+{
+    std::string::size_type start = 0;
+
+    while (start <= path.length())
+    {
+        std::string::size_type slash = path.find('/', start);
+        std::string segment = path.substr(start, slash - start);
+        if (segment == "..")
+            return true;
+        if (slash == std::string::npos)
+            break;
+        start = slash + 1;
+    }
+    return false;
+}
+
+
 Router::Router(const Config &cfg, const ServerConfig &srv)
     : _config(cfg), _server(srv)
 {
@@ -32,8 +50,18 @@ Response Router::route(const Request &req,
     if (!loc->redirect.empty())
         return handleRedirect(loc->redirect, loc->redirect_code);
     std::string fs_path = resolveUriToPath(req.path, *loc);
-    if (fs_path.find("..") != std::string::npos)
+    if (hasParentDirectorySegment(req.path))
         return buildError(403);
+
+    struct stat path_stat;
+    if (stat(fs_path.c_str(), &path_stat) == 0 && S_ISDIR(path_stat.st_mode)
+        && !req.path.empty() && req.path[req.path.length() - 1] != '/')
+    {
+        std::string target = req.path + "/";
+        if (!req.query.empty())
+            target += "?" + req.query;
+        return handleRedirect(target, 301);
+    }
 
     for (std ::map<std::string, std::string>::const_iterator it = loc->cgi.begin(); it != loc->cgi.end(); ++it)
     {
