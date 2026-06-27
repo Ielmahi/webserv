@@ -32,7 +32,8 @@ SRCS_ILELMAHI := \
 	src/http/MimeTypes.cpp \
 	src/http/ErrorPages.cpp \
 	src/http/ChunkedDecoder.cpp \
-	src/http/MultipartParser.cpp
+	src/http/MultipartParser.cpp \
+	src/http/SessionStore.cpp
 
 # [oachbani]
 SRCS_OACHBANI := \

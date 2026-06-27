@@ -31,6 +31,10 @@ struct Request {
 
     // [ilelmahi]: true if Content-Length > 0 OR Transfer-Encoding: chunked
     bool hasBody() const;
+
+    // [ilelmahi]: parse the "Cookie" header ("a=1; b=2") into a map.
+    //             Empty map if the header is absent. Used by SessionStore.
+    std::map<std::string, std::string> getCookies() const;
 };
 
 #endif // REQUEST_HPP

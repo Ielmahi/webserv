@@ -16,6 +16,10 @@ struct Response {
     int                                  status_code;     // 200, 404, ...
     std::string                          status_message;  // "OK", "Not Found"
     std::map<std::string, std::string>   headers;
+    // [ilelmahi]: Set-Cookie must be allowed to appear MULTIPLE times, which a
+    //             map<string,string> cannot represent. Stored separately so the
+    //             serializer emits one "Set-Cookie:" line per entry.
+    std::vector<std::string>             set_cookies;
     std::vector<char>                    body;
 
     Response();
@@ -28,6 +32,10 @@ struct Response {
 
     // [ilelmahi]: overwrites any existing header with same key
     void setHeader(const std::string& k, const std::string& v);
+
+    // [ilelmahi]: queue one Set-Cookie header value, e.g.
+    //             "session_id=abc; Path=/; HttpOnly". May be called repeatedly.
+    void addSetCookie(const std::string& cookie);
 
     // [ilelmahi]: replace body contents from a string (typical for HTML)
     void setBodyFromString(const std::string& s);
