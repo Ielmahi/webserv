@@ -9,6 +9,24 @@
 #include "SessionStore.hpp"   // [ilelmahi] session bonus
 #include <sys/stat.h>
 
+bool hasParentDirectorySegment(const std::string &path)
+{
+    std::string::size_type start = 0;
+
+    while (start <= path.length())
+    {
+        std::string::size_type slash = path.find('/', start);
+        std::string segment = path.substr(start, slash - start);
+        if (segment == "..")
+            return true;
+        if (slash == std::string::npos)
+            break;
+        start = slash + 1;
+    }
+    return false;
+}
+
+
 Router::Router(const Config &cfg, const ServerConfig &srv)
     : _config(cfg), _server(srv)
 {
@@ -40,8 +58,18 @@ Response Router::route(const Request &req,
     if (!loc->redirect.empty())
         return handleRedirect(loc->redirect, loc->redirect_code);
     std::string fs_path = resolveUriToPath(req.path, *loc);
-    if (fs_path.find("..") != std::string::npos)
+    if (hasParentDirectorySegment(req.path))
         return buildError(403);
+
+    struct stat path_stat;
+    if (stat(fs_path.c_str(), &path_stat) == 0 && S_ISDIR(path_stat.st_mode)
+        && !req.path.empty() && req.path[req.path.length() - 1] != '/')
+    {
+        std::string target = req.path + "/";
+        if (!req.query.empty())
+            target += "?" + req.query;
+        return handleRedirect(target, 301);
+    }
 
     for (std ::map<std::string, std::string>::const_iterator it = loc->cgi.begin(); it != loc->cgi.end(); ++it)
     {
@@ -49,6 +77,12 @@ Response Router::route(const Request &req,
         const std::string &interpreter = it->second;
         if (fs_path.length() >= ext.length() && fs_path.compare(fs_path.length() - ext.length(), ext.length(), ext) == 0)
         {
+            struct stat script_stat;
+            if (stat(fs_path.c_str(), &script_stat) < 0)
+                return buildError(404);
+            if (!S_ISREG(script_stat.st_mode))
+                return buildError(403);
+
             out_cgi = new CgiSession(req, fs_path, interpreter, *loc, conn, loop);
             if (!out_cgi->start())
             {
@@ -105,9 +139,10 @@ Response Router::handleGet(const Request &r, const LocationConfig &l,
 
     if (S_ISDIR(file_stat.st_mode))
     {
-        if (!l.index.empty())
+        const std::string &index = l.index.empty() ? _server.intdex : l.index;
+        if (!index.empty())
         {
-            std::string index_path = fs_path + "/" + l.index;
+            std::string index_path = fs_path + "/" + index;
             struct stat index_stat;
             if (stat(index_path.c_str(), &index_stat) == 0 && S_ISREG(index_stat.st_mode))
             {
