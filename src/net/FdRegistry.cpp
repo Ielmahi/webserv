@@ -99,13 +99,13 @@ void FdRegistry::run()
         for (size_t i = 0; i < snapshot.size(); i++)
         {
             if (snapshot[i].revents == 0)
-            continue;
+                continue;
             if (snapshot[i].revents & (POLLERR | POLLHUP | POLLNVAL))
             {
                 int fd = snapshot[i].fd;
                 std::map<int, IFdHandler*>::iterator it = _handlers.find(fd);
                 if (it == _handlers.end())
-                continue;
+                    continue;
                 IFdHandler *handler = it->second;
                 handler->onPollErr(fd);
                 continue;

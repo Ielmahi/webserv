@@ -21,7 +21,6 @@ Connection::Connection()
 
 Connection::~Connection()
 {
-
     delete parser;
     parser = NULL;
     delete cgi_session;
@@ -33,7 +32,6 @@ Connection::~Connection()
 
 bool Connection::isIdle(int timeout_seconds) const
 {
-
     if(time(NULL) - last_activity > timeout_seconds)
         return (true);
     return false;

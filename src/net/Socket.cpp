@@ -48,7 +48,7 @@ void ListenSocket::onPollIn(int fd) {
         socklen_t len = sizeof(addr);
         int newFd = accept(_fd, (sockaddr*)&addr, &len);
         if (newFd < 0)
-            throw std::runtime_error("accept failed");
+            return;
         if (fcntl(newFd, F_SETFL, O_NONBLOCK) == -1)
             throw std::runtime_error("fcntl failed");
         Connection* c = new Connection;
