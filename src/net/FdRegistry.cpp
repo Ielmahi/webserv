@@ -1,35 +1,24 @@
-// =============================================================================
-//  src/net/FdRegistry.cpp
-//  OWNER: [ostouayr]
-//
-//  The poll() driver. THE only place poll() is called.
-// =============================================================================
-
 #include "FdRegistry.hpp"
 #include "EventLoop.hpp"
 
-// -----------------------------------------------------------------------------
-// IFdHandler
-// -----------------------------------------------------------------------------
-IFdHandler::~IFdHandler() {}
+IFdHandler::~IFdHandler()
+{
 
-// -----------------------------------------------------------------------------
-// FdRegistry
-// -----------------------------------------------------------------------------
-FdRegistry::FdRegistry(EventLoop* loop)
-    : _pollfds(), _handlers(), _running(false), _loop(loop) {}
-
-FdRegistry::~FdRegistry() {
-    // TODO [ostouayr]: do NOT close fds here -- their owners (ListenSocket,
-    //                  Connection, CgiSession) close them in their dtors.
-    //                  Just clear the containers.
 }
 
-void FdRegistry::registerFd(int fd, short events, IFdHandler* h) {
-    // TODO [ostouayr]:
-    //   - guard: if fd already in _handlers, replace events + handler
-    //   - else: push struct pollfd{fd, events, 0} to _pollfds
-    //           and _handlers[fd] = h
+FdRegistry::FdRegistry(EventLoop* loop)
+    : _pollfds(), _handlers(), _running(false), _loop(loop)
+{
+}
+
+FdRegistry::~FdRegistry()
+{
+
+}
+
+void FdRegistry::registerFd(int fd, short events, IFdHandler* h)
+{
+
     struct pollfd fds;
     std::map<int, IFdHandler*>::iterator it = _handlers.find(fd);
     if (it == _handlers.end())
@@ -56,10 +45,8 @@ void FdRegistry::registerFd(int fd, short events, IFdHandler* h) {
     }
 }
 
-void FdRegistry::unregisterFd(int fd) {
-    // TODO [ostouayr]:
-    //   - erase fd from _handlers
-    //   - find and erase the matching entry in _pollfds (linear scan ok)
+void FdRegistry::unregisterFd(int fd)
+{
     _handlers.erase(fd);
     for (size_t i = 0; i < _pollfds.size(); i++)
     {
@@ -71,11 +58,9 @@ void FdRegistry::unregisterFd(int fd) {
     }
 }
 
-void FdRegistry::setWritable(int fd, bool yes) {
-    // TODO [ostouayr]:
-    //   - find pollfd entry for `fd`
-    //   - if yes: set POLLOUT bit in events; else clear it
-    //   - leave POLLIN bit untouched
+void FdRegistry::setWritable(int fd, bool yes)
+{
+
     for (size_t i = 0; i < _pollfds.size(); i++)
     {
         if (_pollfds[i].fd == fd)
@@ -91,19 +76,9 @@ void FdRegistry::setWritable(int fd, bool yes) {
     }
 }
 
-void FdRegistry::run() {
-    // TODO [ostouayr]:
-    //   _running = true;
-    //   while (_running) {
-    //     int n = poll(&_pollfds[0], _pollfds.size(), 1000);  // 1s tick
-    //     if (n < 0) { if (errno == EINTR) continue; throw or break; }
-    //     SNAPSHOT _pollfds before iterating -- handlers may unregister fds.
-    //     for each entry with revents:
-    //        if POLLIN  -> handler->onPollIn(fd)
-    //        if POLLOUT -> handler->onPollOut(fd)
-    //        if POLLERR|POLLHUP|POLLNVAL -> handler->onPollErr(fd)
-    //     (also: timeout sweep -- ask EventLoop, or expose a tick callback)
-    //   }
+void FdRegistry::run()
+{
+
     _running = true;
     while (_running)
     {
@@ -123,19 +98,18 @@ void FdRegistry::run() {
         std::vector<struct pollfd> snapshot = _pollfds;
         for (size_t i = 0; i < snapshot.size(); i++)
         {
-             if (snapshot[i].revents == 0)
+            if (snapshot[i].revents == 0)
                 continue;
-             if (snapshot[i].revents & (POLLERR | POLLHUP | POLLNVAL))
+            if (snapshot[i].revents & (POLLERR | POLLHUP | POLLNVAL))
             {
                 int fd = snapshot[i].fd;
                 std::map<int, IFdHandler*>::iterator it = _handlers.find(fd);
                 if (it == _handlers.end())
-                continue;
+                    continue;
                 IFdHandler *handler = it->second;
                 handler->onPollErr(fd);
                 continue;
             }
-
             else if (snapshot[i].revents & POLLIN)
             {
                 int fd = snapshot[i].fd;
@@ -157,11 +131,6 @@ void FdRegistry::run() {
         }
         this->_loop->sweepTimeouts();
     }
-    //
-    //   IMPORTANT: subject says "Checking the value of errno to adjust the
-    //              server behaviour is strictly forbidden after performing
-    //              a read or write operation." -- the EINTR check above is
-    //              on poll(), not on read/write, so it's fine.
 }
 
 

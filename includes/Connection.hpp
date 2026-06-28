@@ -1,11 +1,3 @@
-// =============================================================================
-//  includes/Connection.hpp
-//  OWNER: [ostouayr]  -- per-client state, allocated on accept()
-//
-//  All three teammates touch fields on this struct. Edits to its layout
-//  REQUIRE team agreement (it is a contract). Do not add fields silently.
-// =============================================================================
-
 #ifndef CONNECTION_HPP
 #define CONNECTION_HPP
 
@@ -33,7 +25,6 @@ struct Connection {
     Connection();
     ~Connection();
 
-    // [ostouayr]: true if last_activity older than `timeout_seconds` ago
     bool isIdle(int timeout_seconds) const;
 
 private:
@@ -41,4 +32,4 @@ private:
     Connection& operator=(const Connection&);
 };
 
-#endif // CONNECTION_HPP
+#endif
