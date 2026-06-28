@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTP Trace · step through ilelmahi's functions</title>
+<style>
+  :root{--bg:#0a0f1e;--ink:#e9eefb;--muted:#9db0d8;--http:#22d3ee;--app:#c084fc;--net:#fb923c;
+    --ok:#34d399;--warn:#fbbf24;--err:#f87171;--card:#111a33;--line:#243358;--code:#070c1a;}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+  .wrap{position:fixed;inset:0;display:flex;flex-direction:column}
+  header{padding:14px 26px 10px;border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:21px}
+  header p{margin:3px 0 0;color:var(--muted);font-size:13px}
+  .main{flex:1;display:grid;grid-template-columns:330px 1fr 360px;gap:0;min-height:0}
+  .col{overflow:auto;padding:16px 18px}
+  .col.left{border-right:1px solid var(--line)}
+  .col.right{border-left:1px solid var(--line);background:#0c1326}
+  h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 9px}
+  textarea{width:100%;height:148px;background:#0c1428;color:var(--ink);border:1px solid var(--line);
+    border-radius:9px;padding:10px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;resize:vertical}
+  code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .presets{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px}
+  .chip{font-size:11px;padding:3px 8px;border:1px solid var(--line);border-radius:7px;color:var(--muted);
+    cursor:pointer;background:#0c1428}
+  .chip:hover{border-color:var(--http);color:var(--http)}
+  .btn{background:var(--http);color:#06121a;border:none;border-radius:8px;padding:7px 12px;font-weight:700;
+    cursor:pointer;font-size:13px}
+  .btn.ghost{background:transparent;color:var(--http);border:1px solid var(--http)}
+  .btn.sm{padding:5px 9px;font-size:12px}
+  .btn:disabled{opacity:.35;cursor:default}
+  .btnrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;align-items:center}
+  /* stage tracker */
+  .stages{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0 4px}
+  .stg{font-size:10.5px;font-family:ui-monospace,monospace;padding:4px 8px;border-radius:7px;
+    border:1px solid var(--line);color:var(--muted)}
+  .stg.on{background:var(--http);color:#06121a;border-color:#fff;font-weight:700}
+  .stg.app.on{background:var(--app)}
+  /* trace list */
+  .ev{padding:8px 10px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;cursor:pointer;
+    background:#0c1428;transition:all .15s}
+  .ev:hover{border-color:var(--http)}
+  .ev.on{border-color:var(--http);background:#12233f;box-shadow:0 0 0 1px var(--http) inset}
+  .ev .fn{font-family:ui-monospace,monospace;font-size:12.5px;color:var(--http)}
+  .ev.app .fn{color:var(--app)}
+  .ev .mini{font-size:11px;color:var(--muted);margin-top:2px}
+  .ev .num{font-size:10px;color:#475569;float:right}
+  /* detail */
+  .detail .fnbig{font-family:ui-monospace,monospace;font-size:19px;color:var(--http)}
+  .detail.app .fnbig{color:var(--app)}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;margin-left:8px}
+  .b-http{background:rgba(34,211,238,.16);color:var(--http)}
+  .b-app{background:rgba(192,132,252,.16);color:var(--app)}
+  .lab{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
+  .box{background:var(--code);border:1px solid var(--line);border-radius:9px;padding:10px 12px;
+    font-family:ui-monospace,monospace;font-size:12.5px;white-space:pre-wrap;word-break:break-all;min-height:30px}
+  .box.out{border-color:var(--ok);box-shadow:0 0 0 1px rgba(52,211,153,.25) inset}
+  .box.in{border-color:#3b4a72}
+  .act{font-size:14.5px;line-height:1.55;background:rgba(34,211,238,.06);border-left:3px solid var(--http);
+    padding:9px 12px;border-radius:8px;margin-top:4px}
+  .detail.app .act{border-color:var(--app);background:rgba(192,132,252,.06)}
+  .crlf{color:#f472b6}
+  .kv{font-family:ui-monospace,monospace;font-size:12.5px;line-height:1.7}
+  .kv .k{color:var(--http)} .kv .v{color:var(--ink)} .kv .empty{color:#475569}
+  .kv .new{background:rgba(52,211,153,.22);border-radius:3px;padding:0 3px}
+  .respctl{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+  .count{font-size:12px;color:var(--muted);min-width:74px;text-align:center}
+  .nav{display:flex;align-items:center;gap:6px;margin-top:8px;position:sticky;top:0;background:var(--bg);
+    padding-bottom:8px;z-index:2}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>HTTP Trace — step through your functions</h1>
+  <p>Type a request → press <b>Build trace</b> → step through every function in your HTTP module, see what each one receives and produces, then how the response is serialized. Editable.</p>
+</header>
+<div class="main">
+  <!-- LEFT: input + trace list -->
+  <div class="col left">
+    <h3>1 · the request</h3>
+    <div class="presets" id="pre"></div>
+    <textarea id="ta"></textarea>
+    <div class="btnrow">
+      <button class="btn" onclick="build(true)">Build trace ▸</button>
+      <button class="btn ghost sm" onclick="document.getElementById('ta').value='';">clear</button>
+    </div>
+    <h3 style="margin-top:16px">2 · the response (editable)</h3>
+    <div class="respctl">
+      <button class="chip" onclick="respT('code')">cycle status</button>
+      <button class="chip" onclick="respT('ctype')">toggle Content-Type</button>
+      <button class="chip" onclick="respT('cookie')">add Set-Cookie</button>
+      <button class="chip" onclick="respT('reset')">reset to default</button>
+    </div>
+    <div class="kv" id="respview"></div>
+    <h3 style="margin-top:16px">execution trace</h3>
+    <div id="evlist"></div>
+  </div>
+  <!-- MIDDLE: detail -->
+  <div class="col mid">
+    <div class="nav">
+      <button class="btn ghost sm" onclick="step(-99)">⏮</button>
+      <button class="btn ghost sm" onclick="step(-1)">◀ prev</button>
+      <span class="count" id="count">0 / 0</span>
+      <button class="btn sm" onclick="step(1)">next ▶</button>
+      <button class="btn ghost sm" onclick="step(99)">⏭ all</button>
+    </div>
+    <div class="stages" id="stages"></div>
+    <div class="detail" id="detail"><p class="hint">Press <b>Build trace</b> to begin, then use <b>next ▶</b> (or arrow keys) to walk function by function.</p></div>
+  </div>
+  <!-- RIGHT: live state -->
+  <div class="col right">
+    <h3>live state at this step</h3>
+    <div id="state"></div>
+  </div>
+</div>
+</div>
+
+<script>
+/* ---------- helpers ---------- */
+function newReq(){return {method_str:'',path:'',query:'',version:'',headers:{},body:''};}
+function normCRLF(s){return s.replace(/\r\n/g,'\n').replace(/\n/g,'\r\n');}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function showCRLF(s){return esc(s).replace(/\r\n/g,'<span class="crlf">\\r\\n</span>\n');}
+var MSG={200:'OK',201:'Created',204:'No Content',301:'Moved Permanently',400:'Bad Request',403:'Forbidden',
+  404:'Not Found',405:'Method Not Allowed',413:'Payload Too Large',500:'Internal Server Error',
+  501:'Not Implemented',505:'HTTP Version Not Supported'};
+function snap(req){return {method_str:req.method_str,path:req.path,query:req.query,version:req.version,
+  headers:JSON.parse(JSON.stringify(req.headers)),body:req.body};}
+
+/* ---------- the traced parser (mirrors RequestParser.cpp) ---------- */
+function parseTrace(raw){
+  var ev=[]; var req=newReq(); var buf=normCRLF(raw); var err='';
+  function E(o){o.req=snap(req); ev.push(o);}
+  E({stage:'recv',role:'http',fn:'feedBytes(buf, n)',
+     in:raw, act:'ostouayr’s read loop called recv() and handed me these raw bytes. I append them to my internal buffer, then loop: consume one unit (a line, or body bytes) at a time. If the buffer runs dry mid-unit I’d return PARSE_INCOMPLETE and wait for the next recv().',
+     out:'buffer now holds '+buf.length+' byte(s)', hl:[]});
+
+  // ---- request line ----
+  var i=buf.indexOf('\r\n');
+  if(i<0){E({stage:'line',role:'http',fn:'parseRequestLine',in:buf,act:'No CRLF yet — the request line is incomplete.',out:'PARSE_INCOMPLETE'});return {ev:ev,req:req,err:'incomplete'};}
+  var line=buf.slice(0,i); buf=buf.slice(i+2);
+  var rl=doRequestLine(req,line);
+  E({stage:'line',role:'http',fn:'parseRequestLine(line)',in:line,
+     act:rl.ok?'Found the first CRLF, so I have the request line. I split it on the two spaces into method / URI / version, validate each, map the method string to the HttpMethod enum, and split the URI at the first “?” into path and query.'
+              :'The request line is invalid, so I set the error and stop. Notice the precise status code.',
+     out:rl.ok?('method='+req.method_str+'  path='+req.path+'  query='+(req.query||'(none)')+'  version='+req.version)
+             :('PARSE_ERROR → '+rl.err),
+     hl:rl.ok?['method_str','path','query','version']:[]});
+  if(!rl.ok) return {ev:ev,req:req,err:rl.err};
+
+  // ---- headers ----
+  while(true){
+    var j=buf.indexOf('\r\n');
+    if(j<0){E({stage:'headers',role:'http',fn:'(headers)',in:buf,act:'No CRLF — header line incomplete.',out:'PARSE_INCOMPLETE'});return {ev:ev,req:req,err:'incomplete'};}
+    var hl=buf.slice(0,j); buf=buf.slice(j+2);
+    if(hl===''){
+      var te=(req.headers['transfer-encoding']||'').toLowerCase();
+      var cl=req.headers['content-length'];
+      var mode = te==='chunked'?'chunked':(cl!==undefined?'content-length':'none');
+      E({stage:'headers',role:'http',fn:'(blank line)',in:'\\r\\n',
+         act:'An empty line means headers are finished. Now I decide how to read the body: Transfer-Encoding: chunked, or a Content-Length, or no body at all.',
+         out: mode==='chunked'?'body mode = CHUNKED → ChunkedDecoder'
+            : mode==='content-length'?('body mode = CONTENT-LENGTH ('+cl+' bytes)')
+            : 'no body → PARSE_COMPLETE'});
+      if(mode==='none'){ E({stage:'handoff',role:'http',fn:'PARSE_COMPLETE',in:'',act:'Full request parsed. I return PARSE_COMPLETE and ostouayr copies getRequest() and hands it to oachbani’s Router.',out:'Request ready'}); return {ev:ev,req:req,err:''}; }
+      if(mode==='content-length'){
+        if(!/^[0-9]+$/.test(cl)){err='400 Bad Request: invalid Content-Length';E({stage:'body',role:'http',fn:'(content-length)',in:cl,act:'Content-Length must be all digits. I reject any non-digit char up front — otherwise atol() would silently turn e.g. "J" into 0.',out:'PARSE_ERROR → '+err});return {ev:ev,req:req,err:err};}
+        var n=parseInt(cl,10);
+        var bodyBytes=buf.slice(0,n); req.body=bodyBytes;
+        E({stage:'body',role:'http',fn:'ST_BODY_CONTENT_LENGTH',in:(buf.length>=n?('next '+n+' byte(s)'):(buf.length+' of '+n+' byte(s) so far')),
+           act:'I copy exactly Content-Length bytes into req.body — no more. If they arrive in pieces, each recv() shaves the counter until it reaches 0.',
+           out:'body = '+JSON.stringify(bodyBytes), hl:['body']});
+      } else {
+        var ch=chunkTrace(buf, ev, req);  // pushes its own events + fills req.body
+      }
+      E({stage:'handoff',role:'http',fn:'PARSE_COMPLETE → getRequest()',in:'',
+         act:'The body is complete. I return PARSE_COMPLETE. ostouayr copies my Request and hands it to oachbani’s Router — my request-side job is done.',
+         out:'Request handed off'});
+      return {ev:ev,req:req,err:''};
+    } else {
+      var h=doHeader(req,hl);
+      E({stage:'headers',role:'http',fn:'parseHeaderLine(line)',in:hl,
+         act:h.ok?'One header line. I split on the first colon, trim the value, lowercase the key (HTTP names are case-insensitive), and store it. I reject a space before the colon as 400.'
+                 :'Malformed header.',
+         out:h.ok?('headers["'+h.key+'"] = "'+h.val+'"'):('PARSE_ERROR → '+h.err),
+         hl:h.ok?['headers']:[]});
+      if(!h.ok) return {ev:ev,req:req,err:h.err};
+    }
+  }
+}
+function doRequestLine(req,line){
+  var sp1=line.indexOf(' '); if(sp1<0)return{ok:false,err:'400 Bad Request: missing space'};
+  var sp2=line.indexOf(' ',sp1+1); if(sp2<0)return{ok:false,err:'400 Bad Request: missing 2nd space'};
+  if(line.indexOf(' ',sp2+1)>=0)return{ok:false,err:'400 Bad Request: extra spaces'};
+  var m=line.slice(0,sp1),uri=line.slice(sp1+1,sp2),v=line.slice(sp2+1);
+  if(!m||!uri||!v)return{ok:false,err:'400 Bad Request: empty token'};
+  if(m!=='GET'&&m!=='POST'&&m!=='DELETE')return{ok:false,err:'501 Not Implemented: '+m};
+  if(uri[0]!=='/')return{ok:false,err:"400 Bad Request: URI must start with '/'"};
+  if(v!=='HTTP/1.0'&&v!=='HTTP/1.1')return{ok:false,err:'505 HTTP Version Not Supported: '+v};
+  req.method_str=m; req.version=v;
+  var q=uri.indexOf('?'); if(q<0){req.path=uri;req.query='';}else{req.path=uri.slice(0,q);req.query=uri.slice(q+1);}
+  return{ok:true};
+}
+function doHeader(req,line){
+  var c=line.indexOf(':'); if(c<0)return{ok:false,err:'400 Bad Request: header missing colon'};
+  if(c===0)return{ok:false,err:'400 Bad Request: empty header name'};
+  if(line[c-1]===' '||line[c-1]==='\t')return{ok:false,err:"400 Bad Request: whitespace before ':'"};
+  var key=line.slice(0,c).toLowerCase();
+  var val=line.slice(c+1).replace(/^[ \t]+/,'').replace(/[ \t]+$/,'');
+  req.headers[key]=val; return{ok:true,key:key,val:val};
+}
+/* traced chunked decoder */
+function chunkTrace(buf, ev, req){
+  function E(o){o.req=snap(req); ev.push(o);}
+  var i=0, total='';
+  while(i<buf.length){
+    var nl=buf.indexOf('\r\n',i);
+    if(nl<0) break;
+    var sizeStr=buf.slice(i,nl).split(';')[0].replace(/[ \t]+$/,'');
+    var size=parseInt(sizeStr,16);
+    if(isNaN(size)){E({stage:'body',role:'http',fn:'ChunkedDecoder::feed',in:esc(sizeStr),act:'Chunk size is not valid hex.',out:'CHUNK_ERROR → 400'});return;}
+    if(size===0){
+      E({stage:'body',role:'http',fn:'ChunkedDecoder::feed',in:'0\\r\\n',
+         act:'A zero-size chunk means the body is finished. I stop — the framing has been fully stripped.',
+         out:'un-chunked body = '+JSON.stringify(total)});
+      req.body=total; return;
+    }
+    var dataStart=nl+2, data=buf.slice(dataStart,dataStart+size);
+    total+=data;
+    E({stage:'body',role:'http',fn:'ChunkedDecoder::feed',in:esc(sizeStr)+'\\r\\n'+esc(data)+'\\r\\n',
+       act:'Read the hex size "'+esc(sizeStr)+'" = '+size+' (hex!). I copy exactly that many data bytes into the body and discard the size line and CRLFs — that’s "un-chunking".',
+       out:'body so far = '+JSON.stringify(total), hl:['body']});
+    i=dataStart+size+2; // skip data + trailing CRLF
+  }
+  req.body=total;
+}
+
+/* ---------- response default + serialize trace (mirrors ResponseSerializer.cpp) ---------- */
+function deriveResp(res,err){
+  if(err && /^\d{3}/.test(err)){var c=parseInt(err);return {code:c,ctype:'text/html',
+    body:'<html><body><h1>'+c+' '+(MSG[c]||'')+'</h1></body></html>',cookies:[]};}
+  var m=res.method_str;
+  if(m==='GET')   return {code:200,ctype:'text/html',body:'<html><body><h1>It works</h1></body></html>',cookies:[]};
+  if(m==='POST')  return {code:201,ctype:'text/plain',body:'Created',cookies:[]};
+  if(m==='DELETE')return {code:204,ctype:'',body:'',cookies:[]};
+  return {code:200,ctype:'text/plain',body:'ok',cookies:[]};
+}
+function serializeTrace(R){
+  var ev=[]; var wire='';
+  function E(o){o.wire=wire; ev.push(o);}
+  E({stage:'serialize',role:'http',fn:'ResponseSerializer::serialize(resp)',in:'Response{code:'+R.code+', body:'+R.body.length+'b, cookies:'+R.cookies.length+'}',
+     act:'oachbani built this Response struct; now I turn it into raw HTTP bytes. I build the status line first.',out:'(starting)'});
+  wire='HTTP/1.1 '+R.code+' '+(MSG[R.code]||'?')+'\r\n';
+  ev[ev.length-1].wire=wire; ev[ev.length-1].out=wire;
+  E({stage:'serialize',role:'http',fn:'auto Content-Length',in:'headers has Content-Length? no',
+     act:'The Router didn’t set Content-Length, so I compute it from the body size. This guarantees the client always knows where the body ends — it can never hang waiting for more.',
+     out:'Content-Length: '+R.body.length}); wire+='Content-Length: '+R.body.length+'\r\n'; ev[ev.length-1].wire=wire;
+  E({stage:'serialize',role:'http',fn:'default Connection',in:'headers has Connection? no',
+     act:'No Connection header set, so I default to close — one request per connection, matching the HTTP/1.0 reference model.',
+     out:'Connection: close'}); wire+='Connection: close\r\n'; ev[ev.length-1].wire=wire;
+  if(R.ctype){ E({stage:'serialize',role:'http',fn:'write header',in:'Content-Type',act:'Write each header from the map.',out:'Content-Type: '+R.ctype}); wire+='Content-Type: '+R.ctype+'\r\n'; ev[ev.length-1].wire=wire; }
+  R.cookies.forEach(function(c){ E({stage:'serialize',role:'http',fn:'write Set-Cookie',in:c,
+     act:'Set-Cookie lives in its own vector (a map can’t hold duplicates), so I emit one line per cookie.',out:'Set-Cookie: '+c}); wire+='Set-Cookie: '+c+'\r\n'; ev[ev.length-1].wire=wire; });
+  E({stage:'serialize',role:'http',fn:'blank line + body',in:'\\r\\n + body bytes',
+     act:'A blank line ends the headers, then I append the body bytes. The whole thing is a vector<char> handed back to ostouayr’s send loop.',
+     out:'(final wire bytes →)'}); wire+='\r\n'+R.body; ev[ev.length-1].wire=wire;
+  return ev;
+}
+
+/* ---------- orchestration ---------- */
+var PRE=[
+  ['simple GET','GET / HTTP/1.1\nHost: localhost\n\n'],
+  ['GET +query','GET /search?q=42&page=2 HTTP/1.1\nHost: x\nUser-Agent: lab\n\n'],
+  ['POST length','POST /up HTTP/1.1\nHost: x\nContent-Length: 11\n\nhello world'],
+  ['POST chunked','POST /up HTTP/1.1\nHost: x\nTransfer-Encoding: chunked\n\nb\r\nhello world\r\n0\r\n\r\n'],
+  ['DELETE','DELETE /up/a.txt HTTP/1.1\nHost: x\n\n'],
+  ['bad version','GET / HTTP/9.9\nHost: x\n\n'],
+  ['unknown method','BREW /coffee HTTP/1.1\nHost: x\n\n'],
+  ['header no colon','GET / HTTP/1.1\nBadHeader\n\n']
+];
+var EV=[], idx=0, RESP=null, parseRes=null;
+function build(resetResp){
+  var raw=document.getElementById('ta').value;
+  parseRes=parseTrace(raw);
+  if(resetResp||!RESP) RESP=deriveResp(parseRes.req, parseRes.err);
+  var serEv = parseRes.err && parseRes.err!=='incomplete' && !/^\d{3}/.test(parseRes.err) ? [] :
+              (parseRes.err==='incomplete' ? [] : serializeTrace(RESP));
+  EV = parseRes.ev.concat(serEv);
+  idx=0; renderList(); render();
+  renderResp();
+}
+function step(d){ if(!EV.length)return; if(d===99)idx=EV.length-1; else if(d===-99)idx=0; else idx=Math.max(0,Math.min(EV.length-1,idx+d)); render(); }
+document.addEventListener('keydown',function(e){
+  if(e.target.tagName==='TEXTAREA')return;
+  if(e.key==='ArrowRight'){e.preventDefault();step(1);} else if(e.key==='ArrowLeft'){step(-1);}
+});
+function renderList(){
+  document.getElementById('evlist').innerHTML = EV.map(function(e,k){
+    return '<div class="ev '+(e.role==='app'?'app':'')+(k===idx?' on':'')+'" id="ev'+k+'" onclick="idx='+k+';render()">'+
+      '<span class="num">'+(k+1)+'</span><span class="fn">'+esc(e.fn)+'</span>'+
+      '<div class="mini">'+e.stage+'</div></div>';}).join('');
+}
+function render(){
+  if(!EV.length)return;
+  var e=EV[idx];
+  document.getElementById('count').textContent=(idx+1)+' / '+EV.length;
+  // stage tracker
+  var sts=[['recv','recv()'],['line','request-line'],['headers','headers'],['body','body'],['handoff','→ Router'],['serialize','serialize']];
+  document.getElementById('stages').innerHTML=sts.map(function(s){
+    return '<span class="stg'+(s[0]===e.stage?' on':'')+(s[0]==='serialize'?' app':'')+'">'+s[1]+'</span>';}).join('');
+  // detail
+  var d='<div class="fnbig">'+esc(e.fn)+'</div>'+
+    '<span class="badge b-http">your code</span>'+
+    '<div class="lab">receives</div><div class="box in">'+showCRLF(e.in||'(nothing)')+'</div>'+
+    '<div class="act">'+e.act+'</div>'+
+    '<div class="lab">produces</div><div class="box out">'+showCRLF(e.out||'')+'</div>';
+  document.getElementById('detail').innerHTML=d;
+  document.getElementById('detail').className='detail';
+  // live state
+  renderState(e);
+  // list highlight
+  Array.prototype.forEach.call(document.querySelectorAll('.ev'),function(el,k){el.classList.toggle('on',k===idx);});
+  var on=document.getElementById('ev'+idx); if(on)on.scrollIntoView({block:'nearest'});
+}
+function renderState(e){
+  var html='';
+  if(e.wire!==undefined){
+    html='<h3>wire bytes so far</h3><div class="box">'+(e.wire?showCRLF(e.wire):'<span class="empty">(empty)</span>')+'</div>';
+  }
+  var r=e.req;
+  if(r){
+    var hl=e.hl||[];
+    function row(k,v){var nw=hl.indexOf(k)>=0;return '<div><span class="k">'+k+'</span>: '+
+      (v?('<span class="v'+(nw?' new':'')+'">'+esc(v)+'</span>'):'<span class="empty">—</span>')+'</div>';}
+    html+='<h3 style="margin-top:14px">Request struct</h3><div class="kv">';
+    html+=row('method',r.method_str)+row('path',r.path)+row('query',r.query)+row('version',r.version);
+    var H=Object.keys(r.headers);
+    html+='<div><span class="k">headers</span>:'+(H.length?'':' <span class="empty">—</span>')+'</div>';
+    var hlH=hl.indexOf('headers')>=0;
+    H.forEach(function(h){html+='<div style="padding-left:14px"><span class="'+(hlH?'new':'')+'">'+esc(h)+': '+esc(r.headers[h])+'</span></div>';});
+    var bnw=hl.indexOf('body')>=0;
+    html+='<div><span class="k">body</span> ('+r.body.length+'b): '+(r.body?('<span class="v'+(bnw?' new':'')+'">'+esc(r.body)+'</span>'):'<span class="empty">—</span>')+'</div>';
+    html+='</div>';
+  }
+  document.getElementById('state').innerHTML=html;
+}
+/* response controls */
+function respT(w){
+  if(!RESP){RESP=deriveResp(newReq(),'');}
+  if(w==='reset'){RESP=deriveResp(parseRes?parseRes.req:newReq(), parseRes?parseRes.err:'');}
+  else if(w==='code'){var seq=[200,201,204,301,404,405,413,500];RESP.code=seq[(seq.indexOf(RESP.code)+1)%seq.length];}
+  else if(w==='ctype'){RESP.ctype=RESP.ctype?'':'text/html';}
+  else if(w==='cookie'){RESP.cookies.push('session_id=abc'+(RESP.cookies.length+1)+'; Path=/; HttpOnly');}
+  build(false);
+  // jump to first serialize event
+  var f=EV.findIndex(function(e){return e.stage==='serialize';}); if(f>=0){idx=f;render();}
+}
+function renderResp(){
+  if(!RESP){document.getElementById('respview').innerHTML='';return;}
+  document.getElementById('respview').innerHTML=
+    '<div class="kv"><div><span class="k">status</span>: <span class="v">'+RESP.code+' '+(MSG[RESP.code]||'')+'</span></div>'+
+    '<div><span class="k">Content-Type</span>: '+(RESP.ctype?'<span class="v">'+RESP.ctype+'</span>':'<span class="empty">none</span>')+'</div>'+
+    '<div><span class="k">Set-Cookie</span>: <span class="v">'+RESP.cookies.length+'</span></div>'+
+    '<div><span class="k">body</span>: <span class="v">"'+esc(RESP.body)+'"</span></div></div>';
+}
+
+/* init */
+(function(){
+  var pre=document.getElementById('pre');
+  PRE.forEach(function(p){var c=document.createElement('span');c.className='chip';c.textContent=p[0];
+    c.onclick=function(){document.getElementById('ta').value=p[1];build(true);};pre.appendChild(c);});
+  document.getElementById('ta').value=PRE[1][1];
+  build(true);
+})();
+</script>
+</body>
+</html>

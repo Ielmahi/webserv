@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTP Lab · ilelmahi's module · drive it yourself</title>
+<style>
+  :root{
+    --bg:#0a0f1e; --ink:#e9eefb; --muted:#9db0d8; --http:#22d3ee; --net:#fb923c;
+    --app:#c084fc; --ok:#34d399; --warn:#fbbf24; --err:#f87171; --card:#111a33;
+    --line:#243358; --code:#070c1a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+  .app{position:fixed;inset:0;display:flex;flex-direction:column}
+  .scene{flex:1;display:none;flex-direction:column;padding:34px 52px 26px;overflow:auto}
+  .scene.on{display:flex;animation:fade .45s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  h1{font-size:34px;margin:0 0 4px} h2{font-size:24px;margin:0 0 10px}
+  h3{font-size:18px;color:var(--http);margin:14px 0 6px}
+  p,li{font-size:16.5px;line-height:1.5}
+  .muted{color:var(--muted)}
+  .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+    color:var(--http);border:1px solid var(--http);background:rgba(34,211,238,.12);
+    padding:3px 11px;border-radius:999px;margin-bottom:10px}
+  code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:13px 15px;
+    font-size:13.5px;line-height:1.5;overflow:auto;margin:8px 0}
+  .kw{color:#7dd3fc}.ty{color:#a5f3c0}.str{color:#fcd34d}.cm{color:#64748b;font-style:italic}.num{color:#fca5a5}.fn{color:#c4b5fd}
+  .grid{display:grid;gap:16px}.g2{grid-template-columns:1fr 1fr}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .note{border-left:3px solid var(--warn);background:rgba(251,191,36,.08);padding:9px 13px;border-radius:8px;margin:9px 0;font-size:14.5px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px}
+  .legend span{display:flex;gap:7px;align-items:center;font-size:13px;color:var(--muted)}
+  .dot{width:12px;height:12px;border-radius:4px}
+  /* sim */
+  .sim{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}
+  .panel{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .panel h4{margin:0 0 8px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  textarea{width:100%;height:150px;background:#0c1428;color:var(--ink);border:1px solid var(--line);
+    border-radius:8px;padding:10px;font-family:ui-monospace,monospace;font-size:13px;resize:vertical}
+  .btn{background:var(--http);color:#06121a;border:none;border-radius:9px;padding:8px 13px;font-weight:700;cursor:pointer;font-size:13.5px}
+  .btn.ghost{background:transparent;color:var(--http);border:1px solid var(--http)}
+  .btn.sm{padding:5px 9px;font-size:12px}
+  .btnrow{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;align-items:center}
+  .presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px}
+  .chip{font-size:11.5px;padding:3px 8px;border:1px solid var(--line);border-radius:7px;color:var(--muted);cursor:pointer;background:#0c1428}
+  .chip:hover{border-color:var(--http);color:var(--http)}
+  .states{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+  .st{font-size:11.5px;font-family:ui-monospace,monospace;padding:5px 9px;border-radius:8px;
+    border:1px solid var(--line);color:var(--muted);transition:all .3s}
+  .st.on{background:var(--http);color:#06121a;border-color:#fff;font-weight:700;transform:translateY(-2px);box-shadow:0 4px 14px rgba(34,211,238,.5)}
+  .st.err.on{background:var(--err)} .st.done.on{background:var(--ok)}
+  .badge{display:inline-block;padding:4px 10px;border-radius:8px;font-size:12.5px;font-weight:700;font-family:ui-monospace,monospace}
+  .badge.inc{background:rgba(251,191,36,.18);color:var(--warn)}
+  .badge.ok{background:rgba(52,211,153,.18);color:var(--ok)}
+  .badge.err{background:rgba(248,113,113,.18);color:var(--err)}
+  .kv{font-family:ui-monospace,monospace;font-size:13px;line-height:1.7}
+  .kv .k{color:var(--http)} .kv .v{color:var(--ink)} .kv .empty{color:#475569}
+  .buf{font-family:ui-monospace,monospace;font-size:12.5px;white-space:pre-wrap;word-break:break-all;
+    background:#0c1428;border:1px solid var(--line);border-radius:8px;padding:8px;min-height:34px;max-height:120px;overflow:auto}
+  .crlf{color:#f472b6}
+  .recvd{color:var(--ok)} .pend{color:#475569}
+  /* flow */
+  .flow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:10px 0}
+  .node{border:2px solid var(--line);border-radius:12px;padding:11px 13px;text-align:center;font-weight:600;font-size:14px;min-width:96px;background:var(--card)}
+  .node small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+  .node.http{border-color:var(--http)} .node.net{border-color:var(--net)} .node.app{border-color:var(--app)} .node.cl{border-color:#64748b}
+  .arrow{color:var(--muted);font-size:20px}
+  .pulse{animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(34,211,238,0)}50%{box-shadow:0 0 18px 3px rgba(34,211,238,.55)}}
+  /* bottom bar */
+  .bar{height:56px;background:#060a16;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px}
+  .nav{display:flex;gap:9px;align-items:center}
+  .count{font-size:13px;color:var(--muted);min-width:96px;text-align:center}
+  .prog{height:3px;background:linear-gradient(90deg,var(--http),var(--app));transition:width .35s}
+  .toc{display:flex;gap:5px;flex-wrap:wrap;max-width:64%}
+  .toc i{width:9px;height:9px;border-radius:50%;background:var(--line);cursor:pointer}
+  .toc i.on{background:var(--http);transform:scale(1.3)}
+  .kbd{font-family:ui-monospace,monospace;font-size:11px;background:#16203f;border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+  table{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}
+  th,td{border:1px solid var(--line);padding:6px 9px;text-align:left} th{background:#16213f;color:var(--http)}
+  td code{color:#fcd34d}
+  .big{font-size:54px;font-weight:800;background:linear-gradient(90deg,var(--http),#60a5fa,var(--app));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hl{color:var(--http);font-weight:700}
+</style>
+</head>
+<body>
+<div class="prog" id="prog" style="width:0"></div>
+<div class="app">
+<div id="scenes"></div>
+<div class="bar">
+  <div class="toc" id="toc"></div>
+  <div class="nav">
+    <button class="btn ghost" onclick="go(-1)">‹ Back</button>
+    <span class="count" id="count">1 / 1</span>
+    <button class="btn" onclick="go(1)">Next ›</button>
+  </div>
+</div>
+</div>
+
+<script>
+/* ============================================================================
+   1. A faithful JS reimplementation of ilelmahi's parsing logic.
+      Same state machine + status codes as the C++ in src/http/.
+   ========================================================================== */
+function newReq(){ return {method:'',method_str:'',path:'',query:'',version:'',headers:{},body:''}; }
+
+function normCRLF(s){ return s.replace(/\r\n/g,'\n').replace(/\n/g,'\r\n'); }
+function getH(p,k){ k=k.toLowerCase(); return (k in p.req.headers)?p.req.headers[k]:''; }
+
+function parseReqLine(p,line){
+  var sp1=line.indexOf(' ');           if(sp1<0){p.error='400 Bad Request: missing space';return false;}
+  var sp2=line.indexOf(' ',sp1+1);     if(sp2<0){p.error='400 Bad Request: missing 2nd space';return false;}
+  if(line.indexOf(' ',sp2+1)>=0){p.error='400 Bad Request: extra spaces';return false;}
+  var m=line.slice(0,sp1), uri=line.slice(sp1+1,sp2), v=line.slice(sp2+1);
+  if(!m||!uri||!v){p.error='400 Bad Request: empty token';return false;}
+  if(m==='GET')p.req.method='GET'; else if(m==='POST')p.req.method='POST'; else if(m==='DELETE')p.req.method='DELETE';
+  else {p.req.method='UNKNOWN';p.req.method_str=m;p.error='501 Not Implemented: '+m;return false;}
+  p.req.method_str=m;
+  if(uri[0]!=='/'){p.error="400 Bad Request: URI must start with '/'";return false;}
+  if(v!=='HTTP/1.0'&&v!=='HTTP/1.1'){p.error='505 HTTP Version Not Supported: '+v;return false;}
+  p.req.version=v;
+  var q=uri.indexOf('?');
+  if(q<0){p.req.path=uri;p.req.query='';} else {p.req.path=uri.slice(0,q);p.req.query=uri.slice(q+1);}
+  return true;
+}
+function parseHeader(p,line){
+  var c=line.indexOf(':');
+  if(c<0){p.error='400 Bad Request: header missing colon';return false;}
+  if(c===0){p.error='400 Bad Request: empty header name';return false;}
+  var prev=line[c-1]; if(prev===' '||prev==='\t'){p.error="400 Bad Request: whitespace before ':'";return false;}
+  var key=line.slice(0,c).toLowerCase();
+  var val=line.slice(c+1).replace(/^[ \t]+/,'').replace(/[ \t]+$/,'');
+  p.req.headers[key]=val; return true;
+}
+/* chunked decoder, mirrors ChunkedDecoder.cpp */
+function newChunk(){ return {state:'SIZE', line:'', remaining:0}; }
+function chunkFeed(c, buf){
+  var out=''; var i=0;
+  while(i<buf.length){
+    if(c.state==='DONE') return {status:'DONE',out:out};
+    if(c.state==='ERROR') return {status:'ERROR',out:out};
+    if(c.state==='SIZE'){
+      c.line+=buf[i++];
+      var L=c.line.length;
+      if(L>=2&&c.line[L-2]==='\r'&&c.line[L-1]==='\n'){
+        var s=c.line.slice(0,L-2); c.line='';
+        var semi=s.indexOf(';'); if(semi>=0)s=s.slice(0,semi);
+        s=s.replace(/[ \t]+$/,'');
+        if(s===''){c.state='ERROR';return {status:'ERROR',out:out};}
+        if(!/^[0-9a-fA-F]+$/.test(s)){c.state='ERROR';return {status:'ERROR',out:out};}
+        var size=parseInt(s,16);
+        if(size===0)c.state='TRAILER'; else {c.remaining=size;c.state='DATA';}
+      }
+    } else if(c.state==='DATA'){
+      var avail=buf.length-i, take=Math.min(avail,c.remaining);
+      out+=buf.substr(i,take); i+=take; c.remaining-=take;
+      if(c.remaining===0)c.state='CRLF';
+    } else if(c.state==='CRLF'){
+      var ch=buf[i++]; c.line+=ch;
+      if(c.line.length===1&&ch!=='\r'){c.state='ERROR';return {status:'ERROR',out:out};}
+      if(c.line.length===2){ if(ch!=='\n'){c.state='ERROR';return {status:'ERROR',out:out};} c.line='';c.state='SIZE'; }
+    } else if(c.state==='TRAILER'){
+      c.line+=buf[i++]; var T=c.line.length;
+      if(T>=2&&c.line[T-2]==='\r'&&c.line[T-1]==='\n'){ if(T===2){c.line='';c.state='DONE';return {status:'DONE',out:out};} c.line=''; }
+    }
+  }
+  return {status:(c.state==='DONE'?'DONE':'NEED'),out:out};
+}
+/* the main feedBytes loop, mirrors RequestParser.cpp */
+function newParser(){ return {state:'REQ',buf:'',req:newReq(),need:0,error:'',chunk:newChunk(),pending:'',result:'INCOMPLETE'}; }
+function feedLoop(p){
+  if(p.state==='ERROR'){p.result='ERROR';return;}
+  if(p.state==='DONE'){p.result='COMPLETE';return;}
+  var progress=true;
+  while(progress){
+    progress=false;
+    if(p.state==='REQ'){
+      var i=p.buf.indexOf('\r\n'); if(i<0)break;
+      var line=p.buf.slice(0,i); p.buf=p.buf.slice(i+2);
+      if(!parseReqLine(p,line)){p.state='ERROR';p.result='ERROR';return;}
+      p.state='HEADERS'; progress=true;
+    } else if(p.state==='HEADERS'){
+      var j=p.buf.indexOf('\r\n'); if(j<0)break;
+      var hl=p.buf.slice(0,j); p.buf=p.buf.slice(j+2);
+      if(hl===''){
+        var te=getH(p,'transfer-encoding'), cl=getH(p,'content-length');
+        if(te.toLowerCase()==='chunked'){p.state='CHUNKED';progress=true;}
+        else if(cl!==''){
+          if(!/^[0-9]+$/.test(cl)){p.error='400 Bad Request: invalid Content-Length';p.state='ERROR';p.result='ERROR';return;}
+          var v=parseInt(cl,10);
+          if(v<0){p.error='400 Bad Request: bad Content-Length';p.state='ERROR';p.result='ERROR';return;}
+          if(v===0){p.state='DONE';p.result='COMPLETE';return;}
+          p.need=v;p.state='CL';progress=true;
+        } else {p.state='DONE';p.result='COMPLETE';return;}
+      } else { if(!parseHeader(p,hl)){p.state='ERROR';p.result='ERROR';return;} progress=true; }
+    } else if(p.state==='CL'){
+      if(p.buf.length===0)break;
+      var take=Math.min(p.buf.length,p.need);
+      p.req.body+=p.buf.slice(0,take); p.buf=p.buf.slice(take); p.need-=take;
+      if(p.need===0){p.state='DONE';p.result='COMPLETE';return;}
+      progress=true;
+    } else if(p.state==='CHUNKED'){
+      if(p.buf.length===0)break;
+      var s=chunkFeed(p.chunk,p.buf); p.req.body+=s.out; p.buf='';
+      if(s.status==='DONE'){p.state='DONE';p.result='COMPLETE';return;}
+      if(s.status==='ERROR'){p.error='400 Bad Request: malformed chunked';p.state='ERROR';p.result='ERROR';return;}
+      progress=true;
+    }
+  }
+  p.result='INCOMPLETE';
+}
+
+/* ============================================================================
+   2. helpers for the response serializer + mime + sessions
+   ========================================================================== */
+var MIME={html:'text/html',htm:'text/html',css:'text/css',js:'application/javascript',json:'application/json',
+  png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',svg:'image/svg+xml',ico:'image/x-icon',
+  txt:'text/plain',pdf:'application/pdf',mp4:'video/mp4',mp3:'audio/mpeg'};
+function mimeFromPath(path){
+  var dot=path.lastIndexOf('.'); if(dot<0||dot+1>=path.length) return 'application/octet-stream';
+  var slash=path.lastIndexOf('/'); if(slash>=0&&dot<slash) return 'application/octet-stream';
+  var ext=path.slice(dot+1).toLowerCase();
+  return MIME[ext]||'application/octet-stream';
+}
+var MSG={200:'OK',201:'Created',204:'No Content',301:'Moved Permanently',302:'Found',400:'Bad Request',
+  403:'Forbidden',404:'Not Found',405:'Method Not Allowed',408:'Request Timeout',413:'Payload Too Large',
+  500:'Internal Server Error',501:'Not Implemented',505:'HTTP Version Not Supported'};
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function showCRLF(s){return esc(s).replace(/\r\n/g,'<span class="crlf">\\r\\n</span>\n').replace(/\r/g,'<span class="crlf">\\r</span>').replace(/\n(?!$)/g,'\n');}
+
+/* ============================================================================
+   3. SCENES
+   ========================================================================== */
+var SC=[];
+
+/* --- scene 0: intro --- */
+SC.push({t:'HTTP Lab',html:`
+  <div style="margin:auto;text-align:center">
+    <div class="tag">drive it yourself · ilelmahi's module</div>
+    <div class="big">The HTTP Lab</div>
+    <p class="muted" style="max-width:680px;margin:14px auto 0;font-size:18px">
+      We follow one request's journey, then go deep into <b>your</b> files — and you
+      <b>drive every simulator</b>. The parsers below run a faithful JS copy of your real
+      C++ state machines, so feeding bytes actually executes your logic.</p>
+    <div class="card" style="max-width:560px;margin:22px auto 0;text-align:left">
+      <h3 style="margin-top:0">How to use</h3>
+      <p class="muted" style="margin:4px 0">• <span class="kbd">→</span>/<span class="kbd">Space</span> next scene · <span class="kbd">←</span> back · dots below jump around.</p>
+      <p class="muted" style="margin:4px 0">• In a sim, click <b>Receive Nb</b> to deliver bytes (like one <code>recv()</code>), watch the state advance and the <code>Request</code> fill.</p>
+      <p class="muted" style="margin:4px 0">• Edit the raw request or hit a preset, then <b>Run to end</b>.</p>
+    </div>
+  </div>`});
+
+/* --- scene 1: the journey --- */
+SC.push({t:'The journey',html:`
+  <span class="tag">Start here · the big picture</span>
+  <h1>One request's journey</h1>
+  <p class="muted">Your module is the two <span class="hl">cyan</span> boxes. Everything else just hands you bytes or takes them away.</p>
+  <div class="flow">
+    <div class="node cl">browser<small>curl / nginx</small></div><span class="arrow">→</span>
+    <div class="node net">recv()<small>ostouayr</small></div><span class="arrow">→</span>
+    <div class="node http pulse">RequestParser<small>YOU · bytes→Request</small></div><span class="arrow">→</span>
+    <div class="node app">Router<small>oachbani</small></div>
+  </div>
+  <div class="flow">
+    <div class="node app">Response<small>oachbani builds</small></div><span class="arrow">→</span>
+    <div class="node http pulse">Serializer<small>YOU · Response→bytes</small></div><span class="arrow">→</span>
+    <div class="node net">send()<small>ostouayr</small></div><span class="arrow">→</span>
+    <div class="node cl">browser<small>renders</small></div>
+  </div>
+  <div class="legend"><span><i class="dot" style="background:var(--net)"></i>ostouayr (sockets)</span>
+    <span><i class="dot" style="background:var(--http)"></i>you (HTTP language)</span>
+    <span><i class="dot" style="background:var(--app)"></i>oachbani (decisions)</span></div>
+  <div class="note">You appear <b>twice</b> in every round-trip: decoding the request in, encoding the response out.
+    The next scenes drill into exactly how — and you'll run each step.</div>`});
+
+/* --- scene 2: contracts --- */
+SC.push({t:'Contracts',html:`
+  <span class="tag">The data you produce</span>
+  <h1>Request &amp; Response — your two structs</h1>
+  <div class="grid g2">
+    <div class="card"><h3 style="margin-top:0">Request (you fill it)</h3>
+      <pre><span class="kw">struct</span> <span class="ty">Request</span>{
+  std::string method_str;  <span class="cm">// "GET"</span>
+  <span class="ty">HttpMethod</span>  method;     <span class="cm">// METHOD_GET</span>
+  std::string path, query; <span class="cm">// "/a", "x=1"</span>
+  std::string version;
+  map&lt;string,string&gt; headers; <span class="cm">// lowercased</span>
+  vector&lt;char&gt;       body;    <span class="cm">// raw bytes</span>
+};</pre>
+      <p class="muted">Read by oachbani's Router. Body is <code>vector&lt;char&gt;</code> so binary uploads survive.</p>
+    </div>
+    <div class="card"><h3 style="margin-top:0">Response (you serialize it)</h3>
+      <pre><span class="kw">struct</span> <span class="ty">Response</span>{
+  <span class="kw">int</span> status_code;  <span class="cm">// 200</span>
+  std::string status_message;
+  map&lt;string,string&gt; headers;
+  vector&lt;string&gt; set_cookies; <span class="cm">// bonus</span>
+  vector&lt;char&gt;   body;
+};</pre>
+      <p class="muted">Built by oachbani, turned into wire bytes by your serializer.</p>
+    </div>
+  </div>
+  <div class="note">Think of these as the <b>borders</b>: bytes come in → you produce a <code>Request</code> → oachbani returns a <code>Response</code> → you produce bytes. Master the transformations and you own the module.</div>`});
+
+/* --- scene 3: PARSER SIM (the star) --- */
+SC.push({t:'RequestParser',sim:'parser',html:`
+  <span class="tag">RequestParser · src/http/RequestParser.cpp</span>
+  <h1>Feed it bytes — watch the state machine</h1>
+  <p class="muted">Each <b>Receive Nb</b> = one <code>recv()</code> + <code>feedBytes()</code>. Bytes can arrive in pieces; the parser buffers and resumes. That's why it returns <code>PARSE_INCOMPLETE</code> until it has a full request.</p>`});
+
+/* --- scene 4: request line detail --- */
+SC.push({t:'parseRequestLine',sim:'parser',preset:'malformed',html:`
+  <span class="tag">parseRequestLine()</span>
+  <h1>Every malformed line → a precise status</h1>
+  <p class="muted">Try the presets <b>bad version</b>, <b>unknown method</b>, <b>no slash</b> — the badge shows the exact code your code returns.</p>
+  <table><tr><th>Problem</th><th>Code</th></tr>
+   <tr><td>wrong number of spaces</td><td><code>400</code></td></tr>
+   <tr><td>method not GET/POST/DELETE</td><td><code>501</code></td></tr>
+   <tr><td>URI not starting with /</td><td><code>400</code></td></tr>
+   <tr><td>version not HTTP/1.0 or 1.1</td><td><code>505</code></td></tr></table>`});
+
+/* --- scene 5: chunked sim --- */
+SC.push({t:'ChunkedDecoder',sim:'chunked',html:`
+  <span class="tag">ChunkedDecoder · src/http/ChunkedDecoder.cpp</span>
+  <h1>Un-chunking, live</h1>
+  <p class="muted">Chunked body = <code>&lt;hexsize&gt;\\r\\n &lt;bytes&gt;\\r\\n … 0\\r\\n\\r\\n</code>. Feed it and watch the framing get stripped to clean bytes — exactly what the subject means by "un-chunk for the CGI".</p>`});
+
+/* --- scene 6: multipart --- */
+SC.push({t:'MultipartParser',sim:'multipart',html:`
+  <span class="tag">MultipartParser · src/http/MultipartParser.cpp</span>
+  <h1>Splitting a file upload</h1>
+  <p class="muted">A <code>multipart/form-data</code> body is several parts glued by a boundary. Click <b>Parse</b> to split it the way your <code>parse()</code> does — each part's name, filename, and bytes.</p>`});
+
+/* --- scene 7: serializer sim --- */
+SC.push({t:'Serializer',sim:'serial',html:`
+  <span class="tag">ResponseSerializer · src/http/ResponseSerializer.cpp</span>
+  <h1>Response struct → wire bytes</h1>
+  <p class="muted">Toggle fields and watch the raw HTTP your <code>serialize()</code> emits. Note it auto-adds <code>Content-Length</code> and defaults <code>Connection: close</code>, and writes one <code>Set-Cookie</code> line per cookie.</p>`});
+
+/* --- scene 8: mime sim --- */
+SC.push({t:'MimeTypes',sim:'mime',html:`
+  <span class="tag">MimeTypes · src/http/MimeTypes.cpp</span>
+  <h1>Path → Content-Type</h1>
+  <p class="muted">Type any path. Note the careful rule: a dot must come <b>after</b> the last slash, else it's not a real extension → <code>application/octet-stream</code>.</p>`});
+
+/* --- scene 9: errorpages --- */
+SC.push({t:'ErrorPages',sim:'errp',html:`
+  <span class="tag">ErrorPages · src/http/ErrorPages.cpp</span>
+  <h1>Status → message + default body</h1>
+  <p class="muted">Two tiny lookups that make every response self-describing. Pick a code.</p>`});
+
+/* --- scene 10: session --- */
+SC.push({t:'SessionStore',sim:'session',html:`
+  <span class="tag">SessionStore · src/http/SessionStore.cpp · BONUS</span>
+  <h1>Cookies &amp; sessions, live</h1>
+  <p class="muted">Click <b>Visit /session</b>. First time: a <code>Set-Cookie</code> is issued. Next times: the cookie comes back, the counter climbs, no new cookie. <b>Log out</b> drops it.</p>`});
+
+/* --- scene 11: recap --- */
+SC.push({t:'Recap',html:`
+  <span class="tag">Lock it in</span>
+  <h1>What you can now explain cold</h1>
+  <div class="grid g2">
+    <div class="card"><h3 style="margin-top:0">The shape</h3>
+      <p>Bytes → <b>state machine</b> (line→headers→body) → <code>Request</code>. <code>Response</code> → <b>serialize</b> → bytes. You're the translator on both ends.</p></div>
+    <div class="card"><h3 style="margin-top:0">Why incremental</h3>
+      <p>One <code>poll()</code>, never block. A request can arrive in any number of pieces; <code>PARSE_INCOMPLETE</code> means "call me again."</p></div>
+    <div class="card"><h3 style="margin-top:0">Two body modes</h3>
+      <p><code>Content-Length</code> (read exactly N) or <code>chunked</code> (size-prefixed until 0). Both end up in the same <code>body</code>.</p></div>
+    <div class="card"><h3 style="margin-top:0">Precise codes</h3>
+      <p>501 unknown method, 505 bad version, 400 bad framing, 413 too large. Accuracy is graded.</p></div>
+  </div>
+  <div class="note">Replay any sim before your defense — being able to <i>predict</i> the badge before you click is the real test of understanding.</div>`});
+
+/* ============================================================================
+   4. render + nav
+   ========================================================================== */
+var cur=0, scenesEl=document.getElementById('scenes'), tocEl=document.getElementById('toc');
+SC.forEach(function(s,k){
+  var d=document.createElement('div'); d.className='scene'; d.id='sc'+k; d.innerHTML=s.html;
+  if(s.sim) d.insertAdjacentHTML('beforeend', simHTML(s.sim,k));
+  scenesEl.appendChild(d);
+  var i=document.createElement('i'); i.onclick=function(){show(k)}; tocEl.appendChild(i);
+});
+function show(n){
+  n=Math.max(0,Math.min(SC.length-1,n));
+  document.getElementById('sc'+cur).classList.remove('on');
+  cur=n; var el=document.getElementById('sc'+cur); el.classList.add('on');
+  document.getElementById('count').textContent=(cur+1)+' / '+SC.length;
+  document.getElementById('prog').style.width=((cur+1)/SC.length*100)+'%';
+  Array.prototype.forEach.call(tocEl.children,function(c,k){c.classList.toggle('on',k===cur)});
+  if(SC[cur].sim) initSim(SC[cur].sim, cur, SC[cur].preset);
+}
+function go(d){show(cur+d);}
+document.addEventListener('keydown',function(e){
+  if(e.target.tagName==='TEXTAREA')return;
+  if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();go(1);}
+  else if(e.key==='ArrowLeft')go(-1);
+});
+
+/* ---------- simulator markup ---------- */
+function simHTML(kind,k){
+  if(kind==='parser'||kind==='chunked'){
+    return `<div class="sim">
+      <div class="panel">
+        <h4>raw request (newlines = \\r\\n)</h4>
+        <div class="presets" id="pre${k}"></div>
+        <textarea id="ta${k}"></textarea>
+        <div class="btnrow">
+          <button class="btn sm" onclick="recv(${k},8)">Receive 8b ▸</button>
+          <button class="btn sm" onclick="recv(${k},40)">Receive 40b ▸</button>
+          <button class="btn sm" onclick="runAll(${k})">Run to end ⏵</button>
+          <button class="btn ghost sm" onclick="resetSim(${k})">Reset ⟲</button>
+        </div>
+        <h4 style="margin-top:12px">buffer (received, not yet parsed)</h4>
+        <div class="buf" id="buf${k}"></div>
+        <p class="muted" id="pendlbl${k}" style="font-size:12px;margin:6px 0 0"></p>
+      </div>
+      <div class="panel">
+        <h4>state machine</h4>
+        <div class="states" id="sts${k}"></div>
+        <div id="res${k}"></div>
+        <h4 style="margin-top:12px">Request being built</h4>
+        <div class="kv" id="req${k}"></div>
+      </div></div>`;
+  }
+  if(kind==='multipart'){
+    return `<div class="sim">
+      <div class="panel"><h4>multipart body</h4>
+        <textarea id="ta${k}" style="height:200px"></textarea>
+        <div class="btnrow"><button class="btn sm" onclick="doMultipart(${k})">Parse ▸</button>
+        <button class="btn ghost sm" onclick="initSim('multipart',${k})">Reset ⟲</button></div></div>
+      <div class="panel"><h4>parts found</h4><div id="mp${k}" class="kv"></div></div></div>`;
+  }
+  if(kind==='serial'){
+    return `<div class="sim">
+      <div class="panel"><h4>build a Response</h4>
+        <div class="kv" id="ser${k}"></div>
+        <div class="btnrow">
+          <button class="chip" onclick="serT(${k},'code')">cycle status</button>
+          <button class="chip" onclick="serT(${k},'ctype')">toggle Content-Type</button>
+          <button class="chip" onclick="serT(${k},'cl')">toggle Content-Length</button>
+          <button class="chip" onclick="serT(${k},'cookie')">add Set-Cookie</button>
+          <button class="chip" onclick="serT(${k},'reset')">reset</button>
+        </div></div>
+      <div class="panel"><h4>wire bytes from serialize()</h4><div class="buf" id="wire${k}" style="max-height:240px"></div></div></div>`;
+  }
+  if(kind==='mime'){
+    return `<div class="sim"><div class="panel"><h4>path</h4>
+      <input id="mi${k}" style="width:100%;background:#0c1428;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px;font-family:ui-monospace,monospace" value="/img/cat.PNG" oninput="doMime(${k})">
+      <div class="presets" style="margin-top:8px">
+        <span class="chip" onclick="setMime(${k},'/index.html')">/index.html</span>
+        <span class="chip" onclick="setMime(${k},'/app.js')">/app.js</span>
+        <span class="chip" onclick="setMime(${k},'/my.dir/file')">/my.dir/file</span>
+        <span class="chip" onclick="setMime(${k},'/movie.mp4')">/movie.mp4</span>
+        <span class="chip" onclick="setMime(${k},'/README')">/README</span></div></div>
+      <div class="panel"><h4>Content-Type</h4><div id="mo${k}" class="kv" style="font-size:18px"></div></div></div>`;
+  }
+  if(kind==='errp'){
+    return `<div class="sim"><div class="panel"><h4>status code</h4>
+      <div class="presets" id="ec${k}"></div></div>
+      <div class="panel"><h4>messageFor() + defaultBody()</h4><div id="eo${k}" class="kv"></div></div></div>`;
+  }
+  if(kind==='session'){
+    return `<div class="sim">
+      <div class="panel"><h4>your browser (cookie jar)</h4>
+        <div class="buf" id="jar${k}" style="min-height:60px"></div>
+        <div class="btnrow">
+          <button class="btn sm" onclick="sess(${k},'visit')">Visit /session ▸</button>
+          <button class="btn ghost sm" onclick="sess(${k},'logout')">Log out</button>
+          <button class="btn ghost sm" onclick="sess(${k},'reset')">New browser ⟲</button></div></div>
+      <div class="panel"><h4>server view</h4><div id="srv${k}" class="kv"></div>
+        <h4 style="margin-top:12px">last response headers</h4><div class="buf" id="rsp${k}"></div></div></div>`;
+  }
+  return '';
+}
+
+/* ---------- parser / chunked sim ---------- */
+var SIM={};
+var PRESETS={
+  parser:[
+    ['simple GET','GET / HTTP/1.1\nHost: localhost\n\n'],
+    ['GET +query','GET /search?q=42&page=2 HTTP/1.1\nHost: x\nUser-Agent: lab\n\n'],
+    ['POST length','POST /up HTTP/1.1\nHost: x\nContent-Length: 11\n\nhello world'],
+    ['POST chunked','POST /up HTTP/1.1\nHost: x\nTransfer-Encoding: chunked\n\nb\r\nhello world\r\n0\r\n\r\n'],
+    ['bad version','GET / HTTP/9.9\nHost: x\n\n'],
+    ['unknown method','BREW /coffee HTTP/1.1\nHost: x\n\n'],
+    ['no slash','GET index.html HTTP/1.1\nHost: x\n\n'],
+    ['malformed','GET / HTTP/1.1\nBadHeaderNoColon\n\n']
+  ],
+  chunked:[
+    ['one chunk','POST /u HTTP/1.1\nHost: x\nTransfer-Encoding: chunked\n\nb\r\nhello world\r\n0\r\n\r\n'],
+    ['three chunks','POST /u HTTP/1.1\nHost: x\nTransfer-Encoding: chunked\n\n5\r\nHELLO\r\n5\r\nWORLD\r\n3\r\n!!!\r\n0\r\n\r\n'],
+    ['hex size (ff)','POST /u HTTP/1.1\nHost: x\nTransfer-Encoding: chunked\n\na\r\n0123456789\r\n0\r\n\r\n'],
+    ['bad hex','POST /u HTTP/1.1\nHost: x\nTransfer-Encoding: chunked\n\nXY\r\nzz\r\n0\r\n\r\n']
+  ]
+};
+function initSim(kind,k,preset){
+  if(kind==='parser'||kind==='chunked'){
+    var pre=document.getElementById('pre'+k); pre.innerHTML='';
+    PRESETS[kind].forEach(function(p){var c=document.createElement('span');c.className='chip';c.textContent=p[0];
+      c.onclick=function(){document.getElementById('ta'+k).value=p[1];resetSim(k);};pre.appendChild(c);});
+    var def = preset ? (PRESETS[kind].find(function(p){return p[0]===preset;})||PRESETS[kind][0]) : PRESETS[kind][0];
+    document.getElementById('ta'+k).value=def[1];
+    resetSim(k);
+  } else if(kind==='multipart'){ document.getElementById('ta'+k).value=
+      'Content-Type: multipart/form-data; boundary=XY\n\n--XY\nContent-Disposition: form-data; name="user"\n\nilelmahi\n--XY\nContent-Disposition: form-data; name="file"; filename="a.txt"\nContent-Type: text/plain\n\nhello file bytes\n--XY--\n';
+      document.getElementById('mp'+k).innerHTML='<span class="muted">click Parse</span>';
+  } else if(kind==='serial'){ SIM[k]={code:200,ctype:true,cl:false,cookies:[]}; renderSer(k);
+  } else if(kind==='mime'){ doMime(k);
+  } else if(kind==='errp'){ var ec=document.getElementById('ec'+k); ec.innerHTML='';
+      [200,201,204,301,404,405,413,500,501,505].forEach(function(c){var s=document.createElement('span');
+        s.className='chip';s.textContent=c;s.onclick=function(){doErr(k,c)};ec.appendChild(s);}); doErr(k,404);
+  } else if(kind==='session'){ SIM[k]={store:{},jar:null,ctr:0}; renderSess(k,'—'); }
+}
+function resetSim(k){
+  var raw=normCRLF(document.getElementById('ta'+k).value);
+  SIM[k]={p:newParser(),input:raw,fed:0};
+  drawParser(k);
+}
+function recv(k,n){
+  var S=SIM[k]; if(!S||!S.p) return;
+  if(S.p.state==='DONE'||S.p.state==='ERROR'){drawParser(k);return;}
+  var chunk=S.input.slice(S.fed,S.fed+n); S.fed+=chunk.length;
+  S.p.buf+=chunk; feedLoop(S.p); drawParser(k);
+}
+function runAll(k){ var S=SIM[k]; if(!S)return; var chunk=S.input.slice(S.fed); S.fed=S.input.length;
+  S.p.buf+=chunk; feedLoop(S.p); drawParser(k); }
+function drawParser(k){
+  var S=SIM[k], p=S.p;
+  var states=[['REQ','ST_REQUEST_LINE'],['HEADERS','ST_HEADERS'],['CL','ST_BODY_CL'],['CHUNKED','ST_BODY_CHUNKED'],['DONE','DONE'],['ERROR','ERROR']];
+  document.getElementById('sts'+k).innerHTML=states.map(function(s){
+    var on=p.state===s[0]; var cls='st'+(s[0]==='ERROR'?' err':s[0]==='DONE'?' done':'')+(on?' on':'');
+    return '<span class="'+cls+'">'+s[1]+'</span>';}).join('');
+  // buffer + pending
+  document.getElementById('buf'+k).innerHTML = p.buf? showCRLF(p.buf) : '<span class="muted">(empty)</span>';
+  var pend=S.input.length-S.fed;
+  document.getElementById('pendlbl'+k).innerHTML = pend>0
+    ? '<span class="pend">'+pend+' byte(s) still on the socket, not yet received</span>'
+    : '<span class="recvd">all bytes received</span>';
+  // result badge
+  var rb={INCOMPLETE:['inc','PARSE_INCOMPLETE — waiting for next recv()'],
+          COMPLETE:['ok','PARSE_COMPLETE — Request ready for the Router'],
+          ERROR:['err','PARSE_ERROR — '+esc(p.error)]}[p.result];
+  document.getElementById('res'+k).innerHTML='<span class="badge '+rb[0]+'">'+rb[1]+'</span>';
+  // request view
+  var r=p.req, H=Object.keys(r.headers);
+  function row(k2,v){return '<div><span class="k">'+k2+'</span>: '+(v?('<span class="v">'+esc(v)+'</span>'):'<span class="empty">—</span>')+'</div>';}
+  var html=row('method',r.method_str)+row('path',r.path)+row('query',r.query)+row('version',r.version);
+  html+='<div><span class="k">headers</span>: '+(H.length?'':'<span class="empty">—</span>')+'</div>';
+  H.forEach(function(h){html+='<div style="padding-left:16px">'+esc(h)+': <span class="v">'+esc(r.headers[h])+'</span></div>';});
+  html+=row('body ('+r.body.length+'b)', r.body);
+  document.getElementById('req'+k).innerHTML=html;
+}
+
+/* ---------- multipart ---------- */
+function doMultipart(k){
+  var raw=normCRLF(document.getElementById('ta'+k).value);
+  // pull boundary from a Content-Type line if present
+  var m=raw.match(/boundary=([^\r\n;]+)/);
+  var out=document.getElementById('mp'+k);
+  if(!m){out.innerHTML='<span class="badge err">no boundary= found → 400</span>';return;}
+  var b='--'+m[1].replace(/"/g,'');
+  var bodyStart=raw.indexOf('\r\n\r\n'); var body=bodyStart>=0?raw.slice(bodyStart+4):raw;
+  var segs=body.split(b); var parts=[];
+  segs.forEach(function(seg){
+    if(seg===''||seg==='--'||seg==='--\r\n'||seg.replace(/\r\n/g,'')==='--')return;
+    var s=seg.replace(/^\r\n/,''); var he=s.indexOf('\r\n\r\n'); if(he<0)return;
+    var heads=s.slice(0,he), content=s.slice(he+4).replace(/\r\n$/,'');
+    var name=(heads.match(/name="([^"]*)"/)||[])[1]||'';
+    var file=(heads.match(/filename="([^"]*)"/)||[])[1]||'';
+    var ct=(heads.match(/Content-Type:\s*([^\r\n]+)/i)||[])[1]||'';
+    parts.push({name:name,file:file,ct:ct,body:content});
+  });
+  if(!parts.length){out.innerHTML='<span class="muted">no parts</span>';return;}
+  out.innerHTML=parts.map(function(p,i){return '<div class="card" style="margin-bottom:8px;padding:10px">'+
+    '<div><span class="k">part '+(i+1)+'</span></div>'+
+    '<div>name = <span class="v">'+esc(p.name)+'</span></div>'+
+    '<div>filename = '+(p.file?'<span class="v">'+esc(p.file)+'</span> <span class="badge ok">→ write to disk</span>':'<span class="empty">"" (a form field)</span>')+'</div>'+
+    (p.ct?'<div>content-type = <span class="v">'+esc(p.ct)+'</span></div>':'')+
+    '<div>body = <span class="v">'+esc(p.body)+'</span></div></div>';}).join('');
+}
+
+/* ---------- serializer ---------- */
+function serT(k,what){
+  var S=SIM[k];
+  if(what==='reset'){initSim('serial',k);return;}
+  if(what==='code'){var seq=[200,201,404,405,413,301,500];S.code=seq[(seq.indexOf(S.code)+1)%seq.length];}
+  if(what==='ctype')S.ctype=!S.ctype;
+  if(what==='cl')S.cl=!S.cl;
+  if(what==='cookie')S.cookies.push('session_id=abc'+(S.cookies.length+1)+'; Path=/; HttpOnly');
+  renderSer(k);
+}
+function renderSer(k){
+  var S=SIM[k]; var body='<h1>'+S.code+' '+(MSG[S.code]||'?')+'</h1>';
+  document.getElementById('ser'+k).innerHTML=
+    '<div>status_code = <span class="v">'+S.code+'</span> <span class="muted">('+(MSG[S.code]||'?')+')</span></div>'+
+    '<div>Content-Type = '+(S.ctype?'<span class="v">text/html</span>':'<span class="empty">not set</span>')+'</div>'+
+    '<div>Content-Length = '+(S.cl?'<span class="v">manually set (99)</span>':'<span class="empty">not set → auto</span>')+'</div>'+
+    '<div>set_cookies = <span class="v">'+S.cookies.length+'</span></div>'+
+    '<div>body = <span class="v">"'+esc(body)+'"</span></div>';
+  // serialize
+  var lines=['HTTP/1.1 '+S.code+' '+(MSG[S.code]||'?')];
+  if(!S.cl) lines.push('Content-Length: '+body.length); else lines.push('Content-Length: 99');
+  lines.push('Connection: close');
+  if(S.ctype) lines.push('Content-Type: text/html');
+  S.cookies.forEach(function(c){lines.push('Set-Cookie: '+c);});
+  var wire=lines.join('\r\n')+'\r\n\r\n'+body;
+  document.getElementById('wire'+k).innerHTML=showCRLF(wire);
+}
+
+/* ---------- mime / errorpages ---------- */
+function setMime(k,v){document.getElementById('mi'+k).value=v;doMime(k);}
+function doMime(k){var v=document.getElementById('mi'+k).value;
+  document.getElementById('mo'+k).innerHTML='<span class="k">'+esc(v)+'</span><br>→ <span class="v">'+mimeFromPath(v)+'</span>';}
+function doErr(k,c){document.getElementById('eo'+k).innerHTML=
+  '<div>messageFor('+c+') = <span class="v">"'+(MSG[c]||'Unknown')+'"</span></div>'+
+  '<div style="margin-top:8px">defaultBody('+c+'):</div>'+
+  '<div class="buf">'+esc('<html><body><h1>'+c+' '+(MSG[c]||'Unknown')+'</h1></body></html>')+'</div>';}
+
+/* ---------- session ---------- */
+function genId(){return (Math.floor(Math.random()*1e9)).toString(16)+'a'+(Math.floor(Math.random()*1e6)).toString(16);}
+function sess(k,what){
+  var S=SIM[k]; var setc='', note='';
+  if(what==='reset'){initSim('session',k);return;}
+  if(what==='logout'){
+    if(S.jar&&S.store[S.jar])delete S.store[S.jar];
+    setc='session_id=; Path=/; Max-Age=0'; note='logged out — cookie expired, session erased'; S.jar=null;
+    renderSess(k,setc,note,0); return;
+  }
+  // visit
+  if(S.jar && S.store[S.jar]){           // returning, recognised
+    S.store[S.jar]++; note='cookie recognised → no new Set-Cookie'; setc='(none)';
+    renderSess(k,setc,note,S.store[S.jar]);
+  } else {                               // new session
+    var id=genId(); S.store[id]=1; S.jar=id;
+    setc='session_id='+id+'; Path=/; HttpOnly'; note='new session → Set-Cookie issued';
+    renderSess(k,setc,note,1);
+  }
+}
+function renderSess(k,setc,note,visits){
+  var S=SIM[k];
+  document.getElementById('jar'+k).innerHTML = S.jar
+    ? '<span class="recvd">session_id='+S.jar+'</span>' : '<span class="muted">(no cookie)</span>';
+  var keys=Object.keys(S.store);
+  document.getElementById('srv'+k).innerHTML=
+    '<div><span class="k">sessions on server</span>: '+keys.length+'</div>'+
+    keys.map(function(id){return '<div style="padding-left:14px">'+id.slice(0,10)+'… → visits '+S.store[id]+'</div>';}).join('')+
+    (note?'<div class="note" style="margin-top:8px">'+note+(visits?' · visit #'+visits:'')+'</div>':'');
+  document.getElementById('rsp'+k).innerHTML = setc==='—'?'<span class="muted">click Visit</span>'
+    : 'HTTP/1.1 200 OK\nSet-Cookie: '+esc(setc);
+}
+
+show(0);
+</script>
+</body>
+</html>

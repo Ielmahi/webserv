@@ -70,6 +70,17 @@ ParseResult RequestParser::feedBytes(const char* buf, std::size_t n)
                 }
                 else if (!cl.empty())
                 {
+                    // Content-Length must be all digits. std::atol() would
+                    // silently turn "J" into 0 (treated as no body), so we
+                    // reject any non-digit char up front per RFC 7230.
+                    for (std::string::size_type i = 0; i < cl.size(); ++i)
+                    {
+                        if (!std::isdigit(static_cast<unsigned char>(cl[i])))
+                        {
+                            fail("400 Bad Request: invalid Content-Length");
+                            return PARSE_ERROR;
+                        }
+                    }
                     long val = std::atol(cl.c_str());
                     if (val < 0)
                     {
