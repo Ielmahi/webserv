@@ -1,8 +1,3 @@
-// =============================================================================
-//  src/app/RedirectHandler.cpp
-//  OWNER: [oachbani]
-// =============================================================================
-
 #include "Handlers.hpp"
 
 Response handleRedirect(const std::string& target, int status_code) {

@@ -1,8 +1,3 @@
-// =============================================================================
-//  src/app/UploadHandler.cpp
-//  OWNER: [oachbani]
-// =============================================================================
-
 #include "Handlers.hpp"
 #include "MultipartParser.hpp"
 #include <cctype>
