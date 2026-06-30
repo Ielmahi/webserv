@@ -19,7 +19,7 @@ public:
     const ServerConfig*  cfg() const;
 
     virtual void onPollIn(int fd);
-    virtual void onPollOut(int fd);   // no-op: listen sockets never write
+    virtual void onPollOut(int fd);
     virtual void onPollErr(int fd);
 
 private:

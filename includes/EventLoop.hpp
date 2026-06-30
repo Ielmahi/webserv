@@ -60,12 +60,10 @@ private:
     std::vector<ListenSocket*>          _listeners;
     std::map<int, Connection*>          _connections;
     ClientHandler                      _ClientHandler;
-    int                                 _client_timeout;   // seconds
+    int                                 _client_timeout;
 
     EventLoop(const EventLoop&);
     EventLoop& operator=(const EventLoop&);
 };
-
-
 
 #endif

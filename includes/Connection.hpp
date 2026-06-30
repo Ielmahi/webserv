@@ -8,18 +8,18 @@
 #include <ctime>
 
 struct Connection {
-    int                  fd;                     // client socket
-    sockaddr_in          client_addr;            // peer address
-    ConnState            state;                  // see Common.hpp
-    std::time_t          last_activity;          // for idle timeout
-    const ServerConfig*  server_cfg;             // which server this client hit
+    int                  fd;
+    sockaddr_in          client_addr;
+    ConnState            state;
+    std::time_t          last_activity;
+    const ServerConfig*  server_cfg;
 
-    std::vector<char>    recv_buf;               // bytes read, not yet parsed
-    std::vector<char>    send_buf;               // bytes to send, not yet sent
+    std::vector<char>    recv_buf;
+    std::vector<char>    send_buf;
 
-    RequestParser*       parser;                 // [ilelmahi] owns the type
+    RequestParser*       parser;
     Request              current_request;
-    CgiSession*          cgi_session;            // [oachbani] owns the type
+    CgiSession*          cgi_session;
     Response             current_response;
 
     Connection();
