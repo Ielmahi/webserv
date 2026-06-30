@@ -15,9 +15,9 @@
 class ChunkedDecoder {
 public:
     enum Status {
-        CHUNK_NEED_MORE,    // call again with more bytes
-        CHUNK_DONE,         // terminator chunk reached
-        CHUNK_ERROR         // malformed
+        CHUNK_NEED_MORE,
+        CHUNK_DONE,
+        CHUNK_ERROR
     };
 
     ChunkedDecoder();

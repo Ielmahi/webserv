@@ -1,13 +1,3 @@
-// =============================================================================
-//  includes/CgiSession.hpp
-//  OWNER: [oachbani]  -- fork+execve a CGI script, plumb stdin/stdout via pipes
-//
-//  Implements IFdHandler so its pipe fds participate in [ostouayr]'s poll loop.
-//  Subject IV.3: chunked requests must be un-chunked before being fed to CGI.
-//                If CGI returns no Content-Length, EOF marks end of body.
-//                CGI must run in the script's directory (chdir before execve).
-// =============================================================================
-
 #ifndef CGI_SESSION_HPP
 #define CGI_SESSION_HPP
 
