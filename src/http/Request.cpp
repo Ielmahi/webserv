@@ -1,8 +1,3 @@
-// =============================================================================
-//  src/http/Request.cpp
-//  OWNER: [ilelmahi]
-// =============================================================================
-
 #include "Request.hpp"
 #include <cctype>
 #include <cstdlib>
@@ -52,7 +47,6 @@ bool Request::hasBody() const
     return std::atoi(cl.c_str()) > 0;
 }
 
-// "Cookie: name=val; other=val2"  ->  { name: val, other: val2 }
 std::map<std::string, std::string> Request::getCookies() const
 {
     std::map<std::string, std::string> out;
@@ -67,8 +61,6 @@ std::map<std::string, std::string> Request::getCookies() const
         std::string pair = (semi == std::string::npos)
                          ? h.substr(pos)
                          : h.substr(pos, semi - pos);
-
-        // trim surrounding spaces/tabs
         std::string::size_type a = pair.find_first_not_of(" \t");
         std::string::size_type b = pair.find_last_not_of(" \t");
         if (a != std::string::npos)
@@ -82,7 +74,6 @@ std::map<std::string, std::string> Request::getCookies() const
                 out[key] = val;
             }
         }
-
         if (semi == std::string::npos)
             break;
         pos = semi + 1;

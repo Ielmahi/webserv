@@ -1,8 +1,3 @@
-// =============================================================================
-//  src/http/ChunkedDecoder.cpp
-//  OWNER: [ilelmahi]
-// =============================================================================
-
 #include "ChunkedDecoder.hpp"
 
 ChunkedDecoder::ChunkedDecoder()

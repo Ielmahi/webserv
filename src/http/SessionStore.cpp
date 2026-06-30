@@ -1,8 +1,3 @@
-// =============================================================================
-//  src/http/SessionStore.cpp
-//  OWNER: [ilelmahi]  -- cookie-based session management (BONUS)
-// =============================================================================
-
 #include "SessionStore.hpp"
 #include <sstream>
 
@@ -10,12 +5,10 @@ SessionStore::SessionStore() : _sessions(), _counter(0) {}
 
 SessionStore& SessionStore::instance()
 {
-    static SessionStore store;   // C++98: constructed on first call, lives forever
+    static SessionStore store;
     return store;
 }
 
-// Not cryptographically strong -- the bonus only asks for "simple examples".
-// Uniqueness comes from a monotonic counter mixed with the clock.
 std::string SessionStore::generateId()
 {
     std::string id;
@@ -48,16 +41,10 @@ Session& SessionStore::touch(const Request& req, Response& resp)
         s.id      = id;
         s.created = std::time(NULL);
         _sessions[id] = s;
-        // Only set the cookie when the session is brand new, so a returning
-        // client (who already sent it) does NOT get it re-issued -- that is how
-        // you can SEE the server recognised them.
         resp.addSetCookie("session_id=" + id + "; Path=/; HttpOnly");
     }
     else
-    {
         id = it->second;
-    }
-
     Session& sess = _sessions[id];
     sess.visits   += 1;
     sess.last_seen = std::time(NULL);
@@ -68,7 +55,6 @@ Response SessionStore::handleDemo(const Request& req)
 {
     Response resp;
 
-    // ---- logout: forget the session and expire the cookie ------------------
     if (req.query.find("logout") != std::string::npos)
     {
         std::map<std::string, std::string> cookies = req.getCookies();
@@ -78,7 +64,7 @@ Response SessionStore::handleDemo(const Request& req)
             _sessions.erase(it->second);
 
         resp.setStatus(200);
-        resp.addSetCookie("session_id=; Path=/; Max-Age=0");   // tell browser to drop it
+        resp.addSetCookie("session_id=; Path=/; Max-Age=0");
         resp.setHeader("Content-Type", "text/html");
         resp.setBodyFromString(
             "<html><body><h1>Logged out</h1>"
@@ -86,8 +72,6 @@ Response SessionStore::handleDemo(const Request& req)
             "</body></html>");
         return resp;
     }
-
-    // ---- normal visit: find-or-create + count ------------------------------
     Session& s = touch(req, resp);
 
     std::ostringstream visits_str;

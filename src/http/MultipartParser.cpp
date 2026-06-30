@@ -1,8 +1,3 @@
-// =============================================================================
-//  src/http/MultipartParser.cpp
-//  OWNER: [ilelmahi]
-// =============================================================================
-
 #include "MultipartParser.hpp"
 #include <cctype>
 #include <cstring>
@@ -39,9 +34,6 @@ static std::string trim(const std::string& s)
     return s.substr(a, b - a + 1);
 }
 
-// Extract `key="value"` or `key=value` from a parameter string, where the key
-// must be a standalone token (preceded by start/';'/whitespace) so that
-// looking up "name" does not accidentally match inside "filename".
 static std::string extractParam(const std::string& s, const std::string& key)
 {
     std::string needle = key + "=";
@@ -72,8 +64,6 @@ static std::string extractParam(const std::string& s, const std::string& key)
     return "";
 }
 
-// Parse a block of header lines [begin, end) into part.headers (keys lowercased,
-// values trimmed). Then extract name/filename/content_type into the part.
 static void parseHeaders(const char* begin, const char* end, MultipartPart& part)
 {
     const char* p = begin;

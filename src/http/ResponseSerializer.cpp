@@ -1,10 +1,3 @@
-// =============================================================================
-//  src/http/ResponseSerializer.cpp
-//  OWNER: [ilelmahi]
-//
-//  Response struct  ->  raw HTTP/1.1 wire bytes.
-// =============================================================================
-
 #include "Response.hpp"
 #include "ErrorPages.hpp"
 #include "MimeTypes.hpp"
@@ -25,7 +18,6 @@ std::vector<char> ResponseSerializer::serialize(const Response& r)
          it != r.headers.end(); ++it) {
         oss << it->first << ": " << it->second << "\r\n";
     }
-    // [ilelmahi]: Set-Cookie lives outside the map because it may repeat.
     for (std::vector<std::string>::const_iterator it = r.set_cookies.begin();
          it != r.set_cookies.end(); ++it) {
         oss << "Set-Cookie: " << *it << "\r\n";
