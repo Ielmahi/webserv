@@ -68,7 +68,7 @@ void ListenSocket::onPollOut(int /*fd*/)
 
 }
 
-void ListenSocket::onPollErr(int /*fd*/)
+void ListenSocket::onPollErr(int fd)
 {
-
+    _loop->removeConnection(fd);
 }
