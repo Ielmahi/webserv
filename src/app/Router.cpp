@@ -1,12 +1,7 @@
-// =============================================================================
-//  src/app/Router.cpp
-//  OWNER: [oachbani]
-// =============================================================================
-
 #include "Router.hpp"
 #include "Handlers.hpp"
 #include "CgiSession.hpp"
-#include "SessionStore.hpp"   // [ilelmahi] session bonus
+#include "SessionStore.hpp"
 #include <sys/stat.h>
 
 bool hasParentDirectorySegment(const std::string &path)
@@ -39,10 +34,6 @@ Response Router::route(const Request &req,
                        EventLoop &loop)
 {
     out_cgi = NULL;
-
-    // --- [ilelmahi] session bonus: virtual endpoint, all logic in SessionStore.
-    //     This is the ONLY line of the session feature that lives in oachbani's
-    //     file. Everything else is in includes/SessionStore.hpp + src/http/.
     if (req.path == "/session")
         return SessionStore::instance().handleDemo(req);
 

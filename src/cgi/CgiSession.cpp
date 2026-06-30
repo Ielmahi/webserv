@@ -1,12 +1,3 @@
-// =============================================================================
-//  src/cgi/CgiSession.cpp
-//  OWNER: [oachbani]
-//
-//  fork+execve a CGI script, pipe its stdin/stdout, integrate with poll().
-//  This is the highest-risk module in the project. Read the subject IV.3
-//  CGI bullet points carefully before starting.
-// =============================================================================
-
 #include "CgiSession.hpp"
 #include "EventLoop.hpp"
 #include <fcntl.h>
@@ -220,13 +211,8 @@ std::vector<std::string> CgiSession::buildEnv() const {
 
     env.push_back("REQUEST_METHOD=" + _req.method_str);
     env.push_back("SCRIPT_NAME=" + _script_path);
-    // Required by the 42 cgi_tester: it builds a URL from HTTP_HOST + REQUEST_URI
-    // and refuses to run without PATH_INFO. _req.uri keeps the query string,
-    // _req.path is the decoded path with the query stripped.
     env.push_back("REQUEST_URI=" + _req.uri);
     env.push_back("PATH_INFO=" + _req.path);
-    // Required by PHP's CGI SAPI to select the script and pass its
-    // force-redirect safety check.  Other CGI interpreters ignore them.
     std::string script_filename = _script_path;
     char working_directory[PATH_MAX];
     if (!_script_path.empty() && _script_path[0] != '/'

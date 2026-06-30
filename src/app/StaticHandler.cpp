@@ -1,8 +1,3 @@
-// =============================================================================
-//  src/app/StaticHandler.cpp
-//  OWNER: [oachbani]
-// =============================================================================
-
 #include "Handlers.hpp"
 #include "MimeTypes.hpp"
 #include <cerrno>
