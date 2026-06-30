@@ -42,8 +42,7 @@ SRCS_OACHBANI := \
 	src/app/UploadHandler.cpp \
 	src/app/Autoindex.cpp \
 	src/app/RedirectHandler.cpp \
-	src/cgi/CgiSession.cpp \
-	src/cgi/CgiExecutor.cpp
+	src/cgi/CgiSession.cpp
 
 SRCS := $(SRCS_OSTOUAYR) $(SRCS_ILELMAHI) $(SRCS_OACHBANI)
 OBJS := $(SRCS:.cpp=.o)
