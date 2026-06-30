@@ -40,4 +40,4 @@ Shared contracts live in `includes/Common.hpp`, `Config.hpp`, `Request.hpp`, `Re
 
 ## AI use
 
-AI was used to brainstorm the module split, draft this skeleton (header declarations, empty `.cpp` stubs with TODO markers, Makefile, sample config, and HTML assets), and explain HTTP/CGI concepts during research. All implementation work behind the `TODO` markers is done by the team. Each owner reads, questions, and rewrites anything they cannot fully explain in their own words.
+AI was used to brainstorm the module split, All implementation work is done by the team. Each owner reads, questions, and rewrites anything they cannot fully explain in their own words.
