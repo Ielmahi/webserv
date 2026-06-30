@@ -148,7 +148,7 @@ Response handleUpload(const Request &req, const LocationConfig &loc)
                 if (!ofs.is_open())
                 {
                     std::cerr << "Failed to open file for writing: " << full_path << std::endl;
-                    res.setStatus(500);
+                    res.setStatus(403);
                     return res;
                 }
 
@@ -191,7 +191,7 @@ Response handleUpload(const Request &req, const LocationConfig &loc)
         if (!ofs.is_open())
         {
             std::cerr << "Failed to open file for writing: " << full_path << std::endl;
-            res.setStatus(500);
+            res.setStatus(403);
             return res;
         }
         std::string html = "<html><head><title>Upload Status</title></head><body>";
