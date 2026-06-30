@@ -105,7 +105,7 @@ Response Router::route(const Request &req,
     case METHOD_DELETE:
         return handleDelete(req, *loc, fs_path);
     default:
-        return buildError(501);
+        return buildError(405);
     }
     return Response();
 }

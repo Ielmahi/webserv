@@ -145,7 +145,7 @@ Response handleUpload(const Request &req, const LocationConfig &loc)
                 std::string full_path = upload_dir + fname;
 
                 std::ofstream ofs(full_path.c_str(), std::ios::out | std::ios::binary);
-                if (!ofs.is_open())
+                if (!ofs.is_open()) // todo : fix the status code to forbidden 403 check it with errno
                 {
                     std::cerr << "Failed to open file for writing: " << full_path << std::endl;
                     res.setStatus(500);

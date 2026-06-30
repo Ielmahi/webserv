@@ -204,7 +204,7 @@ bool RequestParser::parseRequestLine(const std::string& line)
     {
         _req.method     = METHOD_UNKNOWN;
         _req.method_str = method;
-        _error_reason   = "501 Not Implemented: method " + method;
+        _error_reason   = "405 Method Not Allowed" + method;
         return false;
     }
     _req.method_str = method;
