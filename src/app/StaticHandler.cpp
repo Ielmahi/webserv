@@ -25,7 +25,7 @@ Response handleStaticFile(const std::string &fs_path,
         return res;
     }
     struct stat file_stat;
-    if (fstat(fd, &file_stat) < 0 || !S_ISREG(file_stat.st_mode))
+    if (stat(fs_path.c_str(), &file_stat) < 0 || !S_ISREG(file_stat.st_mode))
     {
         close(fd);
         res.setStatus(403);
